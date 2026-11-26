@@ -1,0 +1,22 @@
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Webb
+node_modules/
+src/web/dist/
+*.tsbuildinfo
+
+# Lokal utvecklingsdata (nycklar, databaser). Får aldrig checkas in.
+.local/
+*.pfx
+*.key
+.env
+.env.*
+
+# Editor
+.vs/
+.idea/
+.vscode/

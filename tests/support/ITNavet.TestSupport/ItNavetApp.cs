@@ -1,0 +1,138 @@
+using ITNavet.Infrastructure.Bootstrap;
+using ITNavet.Infrastructure.Identity;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace ITNavet.TestSupport;
+
+/// <summary>
+/// En körande IT-NAVET-instans mot en egen MySQL-databas, med en etablerad Sysadmin.
+/// Används som klassfixtur; varje testklass får därmed en ny installation.
+/// </summary>
+public class ItNavetApp : IAsyncLifetime
+{
+    public const string AdminUserName = "sys.admin";
+    public const string AdminPassword = "syntetiskt-testlosenord-1";
+
+    private WebApplicationFactory<Program>? _factory;
+    private string? _keysPath;
+
+    public TestDatabase Database { get; private set; } = null!;
+
+    public WebApplicationFactory<Program> Factory => _factory ?? throw new InvalidOperationException("Inte initierad.");
+
+    /// <summary>Gör det möjligt för en testklass att ändra konfiguration innan instansen startar.</summary>
+    public Dictionary<string, string?> Settings { get; } = new(StringComparer.Ordinal);
+
+    public async ValueTask InitializeAsync()
+    {
+        Database = await TestDatabase.CreateAsync();
+        _keysPath = Path.Combine(Path.GetTempPath(), "itnavet-test-keys", Database.Name);
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Testing");
+            b.UseSetting("Database:ConnectionString", Database.RuntimeConnectionString);
+            b.UseSetting("DataProtection:KeysPath", _keysPath);
+            b.UseSetting("RateLimits:AuthRequestsPerMinute", "10000");
+            b.UseSetting("Sessions:ActivityWriteIntervalSeconds", "1");
+            foreach (var (key, value) in Settings)
+            {
+                b.UseSetting(key, value);
+            }
+        });
+
+        using var scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<BootstrapService>()
+            .CreateFirstSysadminAsync(AdminUserName, "Syntetisk Sysadmin", AdminPassword, "test", CancellationToken.None);
+    }
+
+    public ApiClient CreateClient() => new(Factory.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri("https://localhost"),
+        AllowAutoRedirect = false,
+        HandleCookies = false,
+    }));
+
+    /// <summary>Skapar ett lokalt konto utan roller (via Identity, som ett framtida admin-flöde skulle göra).</summary>
+    public async Task<UserAccount> CreateUserAsync(string userName, string password)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<UserAccount>>();
+        var user = new UserAccount { Id = Guid.NewGuid(), UserName = userName, DisplayName = $"Syntetisk {userName}" };
+        var result = await users.CreateAsync(user, password);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Code)));
+        }
+
+        return user;
+    }
+
+    /// <summary>Ny klient som är fullt inloggad som Sysadmin (MFA registrerad vid första anropet).</summary>
+    public async Task<ApiClient> LoginAdminAsync() => await LoginAsync(AdminUserName, AdminPassword);
+
+    private readonly Dictionary<string, string> _keys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<string>> _usedCodes = new(StringComparer.Ordinal);
+
+    /// <summary>Loggar in och registrerar MFA om kontot saknar det. TOTP-nyckeln sparas för senare inloggningar.</summary>
+    public async Task<ApiClient> LoginAsync(string userName, string password)
+    {
+        var client = CreateClient();
+        var next = await client.LoginPasswordAsync(userName, password);
+        if (next == "enroll")
+        {
+            var enrollment = await client.StartEnrollmentAsync();
+            _keys[userName] = enrollment.SharedKey;
+            await client.ConfirmEnrollmentAsync(NextCode(userName));
+        }
+        else
+        {
+            await client.VerifyMfaAsync(NextCode(userName));
+        }
+
+        return client;
+    }
+
+    public string KeyFor(string userName) => _keys[userName];
+
+    /// <summary>
+    /// Ger en giltig kod som inte använts tidigare. Identity accepterar några tidssteg bakåt och
+    /// framåt; testerna använder olika steg för att inte stoppas av skyddet mot återanvändning.
+    /// </summary>
+    public string NextCode(string userName)
+    {
+        // Koder räknas om vid varje anrop; ett tidsstegsbyte mellan anropen får inte ge en redan använd kod.
+        var used = _usedCodes.TryGetValue(userName, out var set) ? set : _usedCodes[userName] = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var offset in new[] { 0, -1, 1, -2, 2 })
+        {
+            var code = Totp.Code(_keys[userName], offset);
+            if (used.Add(code))
+            {
+                return code;
+            }
+        }
+
+        throw new InvalidOperationException("Fler TOTP-inloggningar än tidsfönstret medger i samma test.");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_factory is not null)
+        {
+            await _factory.DisposeAsync();
+        }
+
+        if (Database is not null)
+        {
+            await Database.DisposeAsync();
+        }
+
+        if (_keysPath is not null && Directory.Exists(_keysPath))
+        {
+            Directory.Delete(_keysPath, recursive: true);
+        }
+    }
+}

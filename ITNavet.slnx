@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ITNavet.Core/ITNavet.Core.csproj" />
+    <Project Path="src/ITNavet.Host/ITNavet.Host.csproj" />
+    <Project Path="src/ITNavet.Infrastructure/ITNavet.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/integration/">
+    <Project Path="tests/integration/ITNavet.IntegrationTests/ITNavet.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/security/">
+    <Project Path="tests/security/ITNavet.SecurityTests/ITNavet.SecurityTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/support/">
+    <Project Path="tests/support/ITNavet.TestSupport/ITNavet.TestSupport.csproj" />
+  </Folder>
+  <Folder Name="/tests/unit/">
+    <Project Path="tests/unit/ITNavet.UnitTests/ITNavet.UnitTests.csproj" />
+  </Folder>
+</Solution>
