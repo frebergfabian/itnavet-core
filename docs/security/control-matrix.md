@@ -1,0 +1,62 @@
+# Kontrollmatris
+
+Utgångspunkt: OWASP ASVS 5.0, nivå 2. Matrisen är ordnad efter ASVS 5.0-kapitel. Exakta kravnummer ska föras in
+och stämmas av mot den publicerade ASVS 5.0-texten i en separat genomgång; den genomgången är **inte gjord**.
+Matrisen beskriver därför kontrollområden, vad som är implementerat och hur det verifierats.
+
+Status: **Finns** = implementerat och verifierat med automatiskt test; **Delvis** = del finns; **Planerad** = leverans anges;
+**Ej tillämplig** = funktionen finns inte.
+
+| ASVS-kapitel | Kontroll | Status | Implementation | Verifiering |
+|---|---|---|---|---|
+| V1 Encoding and Sanitization | Parametriserad SQL överallt | Finns | Dapper-parametrar; vitlistade identifierare i `RuntimeGrants` | Unit: `Runtime_account_rejects...` |
+| V1 | Kontextuell utdatakodning i UI | Finns (grund) | React-escaping, ingen `dangerouslySetInnerHTML` | Kodgranskning |
+| V2 Validation and Business Logic | Längdgränser på inloggningsfält | Finns | `AuthEndpoints.LoginAsync` | `Overlong_input_is_rejected...` |
+| V2 | Felaktig JSON ger 400, inte 500 | Finns | ASP.NET minimal API | `Malformed_json_does_not_cause_server_error` |
+| V3 Web Frontend Security | CSP utan unsafe-inline/eval, frame-ancestors | Finns | `HttpSecurity.UseSecurityHeaders` | `Security_headers_are_set` |
+| V3 | Cookies Secure, HttpOnly, SameSite, `__Host-` | Finns | `AuthSetup`, Antiforgery | `Session_cookie_has_secure_attributes` |
+| V3 | CSRF-skydd | Finns | Antiforgery för alla ändrande `/api`-anrop | tre CSRF-tester |
+| V3 | Inga hemligheter i webbläsarlagring | Finns | Token endast i minnet | E2E-kontroll (manuell körning, se releaseanteckning) |
+| V4 API and Web Service | Enhetliga fel utan interna detaljer | Finns | ProblemDetails, korrelations-ID | `Api_errors_are_problem_details...` |
+| V4 | OpenAPI med behörighetsskyddad Swagger | Planerad | B | – |
+| V5 File Handling | Bilagor, uppladdning | Planerad | C, D | SEC-06, SEC-07 |
+| V6 Authentication | Lösenordslängd ≥ 12, inga teckenklasskrav | Finns | `ConfigureIdentity` | `Short_passwords_are_rejected` |
+| V6 | Kontroll mot läckta lösenord | **Saknas** | Offline-krav; kräver lokal lista – öppet beslut | – |
+| V6 | Skydd mot gissning, inget uppräkningsläckage | Finns | Spärr, hastighetsbegränsning, identiska svar | `Five_failures...`, `Unknown_account...` |
+| V6 | MFA för administratörer | Finns | Tvingande TOTP | `First_login_requires_mfa_enrollment...` |
+| V6 | TOTP engångsanvändning | Finns | `TotpReplayGuard` | `Second_login..._rejects_reused_code` |
+| V6 | Återställningskoder hashade, engångs | Finns | `UserStore` | `Recovery_code_works_exactly_once`, `Totp_secret_and_recovery_codes_are_not_stored...` |
+| V6 | Inga standardkonton | Finns | Serverlokal bootstrap | `Bootstrap_works_only_once` |
+| V6 | Säker MFA-återställning | Finns | Serverlokal, orsak krävs, audit | `Server_local_mfa_reset...`, `Mfa_reset_requires_reason` |
+| V7 Session Management | Inaktivitet 30 min, absolut 8 h | Finns | `SessionRules` | `Idle_session_expires...`, `Absolute_lifetime_is_enforced` |
+| V7 | Återkallelse vid utloggning, lösenordsbyte, inaktivering | Finns | `SessionValidator` | `SessionTests` |
+| V7 | Användaren ser och avslutar sina sessioner | Finns | `/api/v1/me/sessions` | `User_can_list_and_revoke...`, `Cannot_revoke_another_users_session` |
+| V8 Authorization | Central beslutspunkt, neka som standard, Deny vinner | Finns | `AccessRules`, `IAccessEvaluator` | `AccessRulesTests`, `Direct_user_deny_wins...` |
+| V8 | Ändrad behörighet slår igenom direkt | Finns | Ingen cache, kontroll per anrop | `Removed_role_assignment_takes_effect...` |
+| V8 | Objekt- och organisationsnivå | Planerad | B/C | SEC-01, SEC-02, SEC-18 |
+| V9 Self-contained Tokens | – | Ej tillämplig | Inga JWT; serversessioner | – |
+| V10 OAuth and OIDC | Issuer, audience, signatur, state, nonce, PKCE | Planerad | B | SEC-05 |
+| V11 Cryptography | Endast plattformens kryptografi | Finns | Identity, Data Protection | Kodgranskning |
+| V12 Secure Communication | TLS i Nginx, HTTPS även lokalt | Delvis | ADR 0007; Nginx-konfiguration i G | – |
+| V13 Configuration | Hemligheter utanför Git; produktionsprofil nekar utvecklingsvärden; nyckelkatalogens rättigheter | Finns | `HostSetup` | Manuell kontroll; test planeras |
+| V13 | Minsta rättighet för databaskonto | Finns | `RuntimeGrants` | `Runtime_account_cannot_run_ddl`, `RuntimePrivilegeDriftTests` |
+| V13 | Beroenden låsta och sårbarhetskontrollerade | Finns | Central versionering, låsfiler, CI | CI |
+| V14 Data Protection | `Cache-Control: no-store` för API | Finns | `UseSecurityHeaders` | `Security_headers_are_set` |
+| V14 | Klienttillstånd tömt vid utloggning | Finns | `Clear-Site-Data`, minnesbaserad session | `Logout_revokes_the_session_on_the_server` |
+| V15 Secure Coding and Architecture | Dokumenterad hotmodell och förtroendegränser | Finns | docs/security | – |
+| V16 Security Logging and Error Handling | Audit för inloggning, MFA, spärr, sessioner, nekad åtkomst, bootstrap | Finns | `IAuditWriter` | flera integrationstester |
+| V16 | Inga hemligheter i loggar | Finns | Endast säkra detaljer | `Admin_reads_audit..._without_secrets` |
+| V16 | Audit kan inte ändras av appen | Finns | Runtimekonto endast SELECT/INSERT | `Runtime_account_cannot_rewrite_audit...` |
+| V16 | Separat loggmottagare | Planerad | Driftbeslut | – |
+
+## Obligatoriska acceptansfall (specifikationen avsnitt 17)
+
+| ID | Status efter leverans A |
+|---|---|
+| SEC-01, SEC-02, SEC-04, SEC-05, SEC-18 | Leverans B. SEC-02 är verifierat för Global-scope (`Direct_user_deny_wins_over_role_allow`). |
+| SEC-03 | Verifierat för rolltilldelning och Global-scope (`Removed_role_assignment_takes_effect_on_next_request_with_active_session`). Utökas i B. |
+| SEC-06 | Delvis: CSRF och SQL-injektion (identifierare) verifierade. Mass assignment, XSS och fil-ID i B/C. |
+| SEC-07 – SEC-11, SEC-13, SEC-16, SEC-17 | Leverans B–E. |
+| SEC-12 | Leverans C. |
+| SEC-14 | Leverans E/G. |
+| SEC-15 | Leverans F (grund: inga data i webbläsarlagring efter utloggning är kontrollerat i E2E-körning). |

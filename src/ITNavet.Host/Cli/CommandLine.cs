@@ -128,7 +128,14 @@ internal static class CommandLine
 
     private static IHost BuildHost(string[] args)
     {
-        var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(args.Skip(1).Where(a => !a.StartsWith("--", StringComparison.Ordinal) || a.Contains('=', StringComparison.Ordinal)).ToArray());
+        // Samma miljöval som webbappen: DOTNET_ENVIRONMENT, annars ASPNETCORE_ENVIRONMENT, annars Production.
+        var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+            ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? Environments.Production;
+        var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+        {
+            EnvironmentName = environment,
+        });
         builder.Configuration.AddItNavetConfiguration(builder.Environment);
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services.AddItNavetInfrastructure(builder.Configuration);

@@ -12,6 +12,7 @@ public sealed record AuditRecord(
     DateTime OccurredAt,
     string ActorKind,
     Guid? ActorUserId,
+    string? ActorUserName,
     string? TechnicalIdentity,
     Guid? OrganisationId,
     string Operation,
@@ -108,15 +109,16 @@ public sealed class AuditReader
         await using var c = await _db.OpenAsync(ct);
         var rows = await c.QueryAsync<AuditRecord>(
             """
-            SELECT event_id AS EventId, occurred_at AS OccurredAt, actor_kind AS ActorKind, actor_user_id AS ActorUserId,
-                   technical_identity AS TechnicalIdentity, organisation_id AS OrganisationId, operation AS Operation,
-                   resource_type AS ResourceType, resource_id AS ResourceId, outcome AS Outcome,
-                   correlation_id AS CorrelationId, ip_address AS IpAddress, CAST(details AS CHAR) AS Details
-            FROM core_audit_event
-            WHERE (@before IS NULL OR occurred_at < @before)
-              AND (@operation IS NULL OR operation = @operation)
-              AND (@actor IS NULL OR actor_user_id = @actor)
-            ORDER BY occurred_at DESC, id DESC
+            SELECT a.event_id AS EventId, a.occurred_at AS OccurredAt, a.actor_kind AS ActorKind, a.actor_user_id AS ActorUserId,
+                   u.user_name AS ActorUserName, a.technical_identity AS TechnicalIdentity, a.organisation_id AS OrganisationId,
+                   a.operation AS Operation, a.resource_type AS ResourceType, a.resource_id AS ResourceId, a.outcome AS Outcome,
+                   a.correlation_id AS CorrelationId, a.ip_address AS IpAddress, CAST(a.details AS CHAR) AS Details
+            FROM core_audit_event a
+            LEFT JOIN core_user u ON u.id = a.actor_user_id
+            WHERE (@before IS NULL OR a.occurred_at < @before)
+              AND (@operation IS NULL OR a.operation = @operation)
+              AND (@actor IS NULL OR a.actor_user_id = @actor)
+            ORDER BY a.occurred_at DESC, a.id DESC
             LIMIT @limit
             """,
             new { before = query.Before, operation = query.Operation, actor = query.ActorUserId, limit });

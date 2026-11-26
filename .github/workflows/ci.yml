@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-root-password"
+          --health-interval=5s --health-retries=20
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      ITNAVET_TEST_MYSQL: "Server=127.0.0.1;Port=3306;User ID=root;Password=ci-only-root-password"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore (låsta versioner)
+        run: dotnet restore ITNavet.slnx --locked-mode
+      - name: Build
+        run: dotnet build ITNavet.slnx --no-restore -c Release
+      - name: Test (enhet, integration och säkerhet mot MySQL 8.4)
+        run: dotnet test ITNavet.slnx --no-build -c Release
+      - name: Kända sårbarheter i NuGet-beroenden
+        run: |
+          dotnet list ITNavet.slnx package --vulnerable --include-transitive | tee vuln.txt
+          if grep -q "has the following vulnerable packages" vuln.txt; then exit 1; fi
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Kända sårbarheter i npm-beroenden
+        run: npm audit --audit-level=high
