@@ -10,12 +10,20 @@
 | Driftloggar | stdout (journald under systemd) | Strukturerade loggar från ASP.NET Core. |
 | Audit-fallback | driftloggen, meddelande `AUDIT_FALLBACK` | Säkerhetshändelser som inte kunde skrivas till databasen. Ska larma. |
 
-Diskutrymme, jobbfel och senaste lyckade backup läggs till när jobb (leverans C) och backupförfarandet (E/G) finns.
+| Jobb | `GET /api/v1/admin/jobs?status=dead` | Jobb som gett upp efter alla försök. Ska larma. |
+| Väntande bilagor | `core_attachment.status = 'pending_scan'` äldre än 1 h | Tyder på att skannern är nere. |
+
+### ClamAV utan internet
+
+clamd kör lokalt (`apt install clamav-daemon` från lokal spegel). Signaturer (`main.cvd`, `daily.cvd`, `bytecode.cvd`)
+hämtas på en internetansluten maskin med `freshclam` och förs över till `/var/lib/clamav/` med samma rutin som
+offlinepaket. **Öppet beslut:** uppdateringsintervall och ansvarig.
 
 ## Larm att sätta upp
 
 - Readiness `Unhealthy` längre än 2 minuter.
 - Förekomst av `AUDIT_FALLBACK` i loggen.
+- Jobb med status `dead`.
 - Ovanligt många `auth.account.locked_out` eller `authz.denied` i audit (möjligt gissnings- eller åtkomstförsök).
 
 ## Loggskydd

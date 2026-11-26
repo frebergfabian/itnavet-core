@@ -46,6 +46,29 @@ public static class InfrastructureServices
         services.AddSingleton<Access.ServiceIdentityStore>();
         services.AddScoped<Access.AccessAdministration>();
         services.AddScoped<ExternalLoginService>();
+
+        services.AddOptions<ITNavet.Core.Cases.BusinessOptions>().Bind(configuration.GetSection(ITNavet.Core.Cases.BusinessOptions.Section))
+            .Validate(o => TimeZoneInfo.TryFindSystemTimeZoneById(o.TimeZone, out _), "Business:TimeZone är inte en känd tidszon.")
+            .ValidateOnStart();
+        services.AddOptions<Work.AttachmentOptions>().Bind(configuration.GetSection(Work.AttachmentOptions.Section))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.StoragePath) && !string.IsNullOrWhiteSpace(o.QuarantinePath), "Attachments:StoragePath och QuarantinePath krävs.")
+            .Validate(o => o.ScanMode is "Required" or "Disabled", "Attachments:ScanMode måste vara Required eller Disabled.")
+            .Validate(o => o.MaxBytes is > 0 and <= 1024L * 1024 * 1024, "Attachments:MaxBytes måste vara 1 byte–1 GiB.")
+            .ValidateOnStart();
+        services.AddOptions<Work.JobOptions>().Bind(configuration.GetSection(Work.JobOptions.Section));
+        services.AddSingleton<Work.CaseStore>();
+        services.AddSingleton<Work.ResourceRegistry>();
+        services.AddSingleton<Work.CommentStore>();
+        services.AddSingleton<Work.NotificationStore>();
+        services.AddSingleton<Work.JobQueue>();
+        services.AddSingleton<Work.JobRunner>();
+        services.AddSingleton<Work.IAttachmentScanner, Work.ClamdScanner>();
+        services.AddSingleton<Work.AttachmentService>();
+        services.AddScoped<Work.SearchService>();
+        services.AddScoped<Work.PersonDataExport>();
+        services.AddScoped<Work.IJobHandler, Work.AttachmentScanJob>();
+        services.AddScoped<Work.IJobHandler, Work.ScanPendingAttachmentsJob>();
+        services.AddScoped<Work.IOutboxSubscriber, Work.CaseNotificationSubscriber>();
         services.AddScoped<IUserStore<UserAccount>, UserStore>();
         return services;
     }

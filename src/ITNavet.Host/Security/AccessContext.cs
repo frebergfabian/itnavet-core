@@ -25,6 +25,17 @@ internal sealed class AccessContext(
 
     public PrincipalRef Principal => Http.User.GetPrincipal() ?? throw new ForbiddenException();
 
+    /// <summary>Stabil aktörsnyckel för historik och författarskap: "user:&lt;id&gt;" eller "service:&lt;id&gt;".</summary>
+    public string ActorKey => Principal.Kind == PrincipalKind.User ? $"user:{Principal.Id}" : $"service:{Principal.Id}";
+
+    public CancellationToken Aborted => Http.RequestAborted;
+
+    public async Task<IReadOnlyList<MatchingGrant>?> GrantsIfAnyAsync(string permission)
+    {
+        var grants = await evaluator.GetGrantsAsync(Principal, permission, Http.RequestAborted);
+        return AccessRules.AllowedInAnyScope(grants) ? grants : null;
+    }
+
     public Guid UserId => Http.User.GetUserId() ?? throw new ForbiddenException("Åtgärden kräver ett inloggat konto.");
 
     public AuditActor Actor

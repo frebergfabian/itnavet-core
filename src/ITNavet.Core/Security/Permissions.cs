@@ -34,6 +34,13 @@ public static class CorePermissions
     public const string AccessGlobal = "core.access.global";
     public const string GroupMappingsManage = "core.group_mappings.manage";
     public const string ServiceIdentitiesManage = "core.service_identities.manage";
+    public const string CasesRead = "core.cases.read";
+    public const string CasesCreate = "core.cases.create";
+    public const string CasesUpdate = "core.cases.update";
+    public const string CasesExport = "core.cases.export";
+    public const string CommentsInternal = "core.comments.internal";
+    public const string PrivacyExport = "core.privacy.export";
+    public const string JobsRead = "core.jobs.read";
 }
 
 /// <summary>Stabila nycklar för systemroller.</summary>

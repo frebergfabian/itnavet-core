@@ -14,3 +14,4 @@ ersätter det gamla; gamla ADR:er raderas inte.
 | [0007](0007-https-in-development.md) | HTTPS även i lokal utveckling | Accepterat |
 | [0008](0008-scopes-delegation.md) | Avgränsningar, delegering och listfiltrering | Accepterat |
 | [0009](0009-oidc-and-integrations.md) | IdP via OIDC och integrationsidentiteter | Accepterat |
+| [0010](0010-cases-jobs-files.md) | Ärenden, numrering, jobbkö, outbox och bilagor | Accepterat |

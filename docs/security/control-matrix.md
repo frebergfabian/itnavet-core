@@ -19,7 +19,11 @@ Status: **Finns** = implementerat och verifierat med automatiskt test; **Delvis*
 | V3 | Inga hemligheter i webbläsarlagring | Finns | Token endast i minnet | E2E-kontroll (manuell körning, se releaseanteckning) |
 | V4 API and Web Service | Enhetliga fel utan interna detaljer | Finns | ProblemDetails, korrelations-ID | `Api_errors_are_problem_details...` |
 | V4 | OpenAPI med behörighetsskyddad Swagger | Planerad | B | – |
-| V5 File Handling | Bilagor, uppladdning | Planerad | C, D | SEC-06, SEC-07 |
+| V5 File Handling | Streamad uppladdning, gräns, vitlista med signatur, karantän, skanning, nedladdning som attachment i sandlåda, fil-ID kräver resurs | Finns | `AttachmentService`, `WorkEndpoints` | `Attachments_are_quarantined...`, `Unavailable_scanner...`, `Oversized_upload...`, `CaseIsolationTests` |
+| V5 | Paketuppladdning | Planerad | E | SEC-07 |
+| V1 | Sanerad Markdown (ingen HTML, inga bilder, säkra länkar) | Finns | `SafeMarkdown` | `Comments_are_sanitized...` |
+| V2 | Idempotens och unika ärendenummer | Finns | `CaseStore` | `Concurrent_creation_across_month_boundary...`, `Retries_with_same_idempotency_key...` (SEC-12) |
+| V14 | CSV-export utan formelinjektion | Finns | `WorkEndpoints.Csv` | `Search_and_export_only_cover_visible_cases` |
 | V6 Authentication | Lösenordslängd ≥ 12, inga teckenklasskrav | Finns | `ConfigureIdentity` | `Short_passwords_are_rejected` |
 | V6 | Kontroll mot läckta lösenord | **Saknas** | Offline-krav; kräver lokal lista – öppet beslut | – |
 | V6 | Skydd mot gissning, inget uppräkningsläckage | Finns | Spärr, hastighetsbegränsning, identiska svar | `Five_failures...`, `Unknown_account...` |
@@ -57,15 +61,16 @@ Status: **Finns** = implementerat och verifierat med automatiskt test; **Delvis*
 
 | ID | Status efter leverans A |
 |---|---|
-| SEC-01 | Register verifierade (`OrganisationIsolationTests`): läsa, ändra, söka, räkna. Ärenden, export och bilagor i C. |
+| SEC-01 | Verifierat (`OrganisationIsolationTests`, `CaseIsolationTests`): läsa, ändra, söka, räkna, exportera, kommentera, ladda upp och hämta bilagor. |
 | SEC-02 | Verifierat i lista och detalj (`Role_allow_and_direct_user_deny...`, `Deny_on_subunit...`). |
 | SEC-03 | Verifierat (`Removed_role_assignment_takes_effect...`, `Removed_assignment_stops_access_on_next_request`). |
 | SEC-04 | Verifierat (`DelegationSecurityTests`, `DelegationTests`). |
 | SEC-05 | Verifierat (`ExternalIdentityTests`): förfalskad issuer, okänd nyckel, fel audience, manipulerat state, callback utan start, saknade/ofullständiga/föråldrade grupper. |
 | SEC-11 | Verifierat (`ServiceIdentityTests`). |
 | SEC-18 | Verifierat (`Company_membership_under_municipality...`, `Unit_cannot_be_moved_to_another_organisation`, `Moving_unit_previews_inherited_rights...`). |
-| SEC-06 | Delvis: CSRF och SQL-injektion (identifierare) verifierade. Mass assignment, XSS och fil-ID i B/C. |
-| SEC-07 – SEC-10, SEC-13, SEC-16, SEC-17 | Leverans C–E. |
-| SEC-12 | Leverans C. |
+| SEC-06 | Verifierat: CSRF (inloggning, ärenden, uppladdning), mass assignment (person, ärende), SQL-injektion (sökning, sortering, identifierare), XSS (Markdown), fil-ID (`CaseIsolationTests`). |
+| SEC-12 | Verifierat (`Concurrent_creation_across_month_boundary...`, `Retries_with_same_idempotency_key...`, `Exhausted_period...`). |
+| SEC-17 | Verifierat (`JobTests`). |
+| SEC-07 – SEC-10, SEC-13, SEC-16 | Leverans D–E. |
 | SEC-14 | Leverans E/G. |
 | SEC-15 | Leverans F (grund: inga data i webbläsarlagring efter utloggning är kontrollerat i E2E-körning). |

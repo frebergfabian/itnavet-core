@@ -22,6 +22,7 @@ internal sealed class DomainExceptionHandler(IProblemDetailsService problems) : 
             ConcurrencyException => (412, "Resursen har ändrats", "concurrency"),
             PreconditionRequiredException => (428, "Version saknas", "precondition_required"),
             ConflictException => (409, "Konflikt", "conflict"),
+            ITNavet.Core.Cases.CaseNumberExhaustedException => (409, "Ärendenummer slut för perioden", "case_number_exhausted"),
             ValidationException => (400, "Uppgifterna är inte giltiga", "validation"),
             _ => (400, "Felaktig begäran", "bad_request"),
         };

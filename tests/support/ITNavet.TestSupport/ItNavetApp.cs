@@ -23,6 +23,10 @@ public class ItNavetApp : IAsyncLifetime
 
     public TestDatabase Database { get; private set; } = null!;
 
+    public FakeScanner Scanner { get; } = new();
+
+    public string FilesPath => Path.Combine(_keysPath!, "files");
+
     public WebApplicationFactory<Program> Factory => _factory ?? throw new InvalidOperationException("Inte initierad.");
 
     /// <summary>Gör det möjligt för en testklass att ändra konfiguration innan instansen startar.</summary>
@@ -43,6 +47,11 @@ public class ItNavetApp : IAsyncLifetime
             b.UseSetting("RateLimits:AuthRequestsPerMinute", "10000");
             b.UseSetting("Sessions:ActivityWriteIntervalSeconds", "1");
             b.UseSetting("RateLimits:RequestsPerMinute", "100000");
+            b.UseSetting("Attachments:StoragePath", Path.Combine(_keysPath, "files"));
+            b.UseSetting("Attachments:QuarantinePath", Path.Combine(_keysPath, "quarantine"));
+            b.UseSetting("Attachments:ScanMode", "Required");
+            b.UseSetting("Jobs:Enabled", "false");
+            b.ConfigureTestServices(services => services.AddSingleton<ITNavet.Infrastructure.Work.IAttachmentScanner>(Scanner));
             foreach (var (key, value) in Settings)
             {
                 b.UseSetting(key, value);
@@ -58,6 +67,9 @@ public class ItNavetApp : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<BootstrapService>()
             .CreateFirstSysadminAsync(AdminUserName, "Syntetisk Sysadmin", AdminPassword, "test", CancellationToken.None);
     }
+
+    /// <summary>Kör bakgrundsarbetet (schema, outbox, jobb) en gång, deterministiskt.</summary>
+    public Task<int> RunJobsAsync() => Factory.Services.GetRequiredService<ITNavet.Infrastructure.Work.JobRunner>().RunOnceAsync(CancellationToken.None);
 
     public ApiClient CreateClient() => new(Factory.CreateClient(new WebApplicationFactoryClientOptions
     {

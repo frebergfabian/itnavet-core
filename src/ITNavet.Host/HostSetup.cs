@@ -136,6 +136,7 @@ internal static class HostSetup
             }
         });
 
+        services.AddHostedService<ITNavet.Infrastructure.Work.JobWorkerService>();
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
             .AddCheck<SchemaHealthCheck>("schema", tags: ["ready"])
@@ -180,6 +181,7 @@ internal static class HostSetup
         app.MapAdminEndpoints();
         app.MapRegisterEndpoints();
         app.MapAccessAdminEndpoints();
+        app.MapWorkEndpoints();
 
         app.Map("/api/{**rest}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Resursen finns inte"));
         app.MapFallback(async ctx =>

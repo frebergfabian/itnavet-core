@@ -6,6 +6,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="MySqlConnector" />
+    <PackageReference Include="Markdig" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ITNavet.Core\ITNavet.Core.csproj" />

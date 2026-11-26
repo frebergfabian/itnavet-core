@@ -86,6 +86,39 @@ Header `Authorization: ApiKey itn_...`. Inga CSRF-token krävs. Hastighetsbegrä
 | `/health/live` | `Healthy` om processen svarar |
 | `/health/ready` | `Healthy`/`Unhealthy` för databas, schema och runtimekontots rättigheter – utan detaljer |
 
-## Händelser
+## Ärenden (leverans C)
 
-Händelser och outbox införs i leverans C.
+| Metod | Sökväg | Krav |
+|---|---|---|
+| GET | `/api/v1/cases/types` | inloggad |
+| GET | `/api/v1/cases?q=&status=&open=&assignedToMe=&organisationId=&sort=updated\|created\|number\|title&page=&pageSize=` | typens läsrätt i någon avgränsning; filtreras per ärende |
+| POST | `/api/v1/cases` (+ `Idempotency-Key`) | typens skapa-rätt i målorganisationen; `201`, eller `200` vid upprepning |
+| GET/PUT | `/api/v1/cases/{id}` (`If-Match`) | läs/ändra-rätt på ärendet; `404` om dolt |
+| POST | `/api/v1/cases/{id}/status` `{status, resolution}` (`If-Match`) | ändra-rätt; övergång enligt typen |
+| GET | `/api/v1/cases/{id}/history` | läsrätt |
+| GET | `/api/v1/cases/export` (CSV) | `core.cases.export` + läsrätt per ärende; formelceller neutraliseras |
+
+## Kommentarer och bilagor
+
+| Metod | Sökväg | Krav |
+|---|---|---|
+| GET/POST | `/api/v1/resources/{id}/comments` | resurstypens läs-/skrivrätt; interna kräver `core.comments.internal` |
+| PUT | `/api/v1/resources/{id}/comments/{commentId}` (`If-Match`) | författaren |
+| GET/POST | `/api/v1/resources/{id}/attachments` (multipart, fält `file`) | läs-/skrivrätt |
+| GET | `/api/v1/resources/{id}/attachments/{attachmentId}/content` | läsrätt; endast `available` |
+| DELETE | `/api/v1/resources/{id}/attachments/{attachmentId}` | skrivrätt |
+
+## Notifieringar, sökning, registerutdrag, jobb
+
+| Metod | Sökväg | Krav |
+|---|---|---|
+| GET | `/api/v1/notifications?unreadOnly=` | egna; dolda resurser filtreras bort |
+| POST | `/api/v1/notifications/{id}/read`, `/read-all` | egna |
+| GET | `/api/v1/search?q=` | träffar och antal efter behörighetsfilter |
+| GET | `/api/v1/admin/people/{id}/export` | `core.privacy.export` (admin) |
+| GET | `/api/v1/admin/jobs?status=` | `core.jobs.read` |
+
+## Händelser (outbox)
+
+`case.created`, `case.assigned`, `case.status_changed`, `comment.added`. Nyttolasten innehåller ID och ärendenummer,
+inte titel eller beskrivning. Prenumeranter implementerar `IOutboxSubscriber`; jobbhanterare `IJobHandler`.

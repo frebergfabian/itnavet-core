@@ -3,6 +3,6 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <!-- Testnamn och asserts får vara beskrivande utan att följa API-regler för publika bibliotek. -->
-    <NoWarn>$(NoWarn);CA1707;CA1822;CA2000;CA1001;CA1063;CA1816;CA5394;CA1859;CA1305;CA1311;CA1304;CA1861;xUnit1051</NoWarn>
+    <NoWarn>$(NoWarn);CA1707;CA1822;CA2000;CA1001;CA1063;CA1816;CA5394;CA1859;CA1305;CA1311;CA1304;CA1861;xUnit1051;CA2211</NoWarn>
   </PropertyGroup>
 </Project>

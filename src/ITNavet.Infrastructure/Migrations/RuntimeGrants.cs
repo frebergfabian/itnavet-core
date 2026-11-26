@@ -18,6 +18,10 @@ public static partial class RuntimeGrants
         ["core_schema_migration"] = "SELECT",
         ["core_installation"] = "SELECT, UPDATE",
         ["core_permission"] = "SELECT",
+        // Verksamhetshistorik och kommentarsrevisioner skrivs men ändras aldrig av appen.
+        ["core_case_history"] = "SELECT, INSERT",
+        ["core_comment_revision"] = "SELECT, INSERT",
+        ["core_case_sequence"] = "SELECT, INSERT, UPDATE",
     };
 
     private const string DefaultPrivileges = "SELECT, INSERT, UPDATE, DELETE";

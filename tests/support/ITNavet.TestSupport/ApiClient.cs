@@ -117,6 +117,33 @@ public sealed class ApiClient(HttpClient http) : IDisposable
 
     public Task<HttpResponseMessage> DeleteAsync(string url) => SendAsync(HttpMethod.Delete, url);
 
+    /// <summary>Laddar upp en fil som multipart/form-data, som en webbläsare.</summary>
+    public async Task<HttpResponseMessage> UploadAsync(string url, string fileName, byte[] content, bool withCsrf = true)
+    {
+        if (withCsrf && _csrf is null)
+        {
+            await RefreshCsrfAsync();
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(content), "file", fileName);
+        request.Content = form;
+        if (withCsrf && _csrf is not null)
+        {
+            request.Headers.Add("X-CSRF-TOKEN", _csrf);
+        }
+
+        if (_cookies.Count > 0)
+        {
+            request.Headers.Add("Cookie", string.Join("; ", _cookies.Select(c => $"{c.Key}={c.Value}")));
+        }
+
+        var response = await Http.SendAsync(request);
+        StoreCookies(response);
+        return response;
+    }
+
     public Task<HttpResponseMessage> PutAsync(string url, object body, string? ifMatch) => SendAsync(HttpMethod.Put, url, body, ifMatch: ifMatch);
 
     /// <summary>POST som förväntar 200 och returnerar JSON.</summary>

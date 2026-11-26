@@ -17,6 +17,15 @@ leverans som lägger till fält. Informationsklassning görs av kommunen (öppet
 | `core_external_identity`, `core_user_external_group` | IdP-issuer, subject, grupp-ID, senaste inloggning | Kontolänkning och gruppbaserad åtkomst | IdP vid inloggning | Ingen läsåtkomst via API (används i behörighetsbeslut) | Grupper ersätts vid varje inloggning |
 | `core_service_identity`, `core_service_key` | ägarens konto-ID | Integrationer | Administration | `core.service_identities.manage` | Så länge identiteten finns |
 
+| `core_case`, `core_case_history` | titel/beskrivning i fritext (kan innehålla personuppgifter), ansvarig, personreferens | Gemensamma ärenden | Handläggare, integrationer | Ärendetypens läsrätt | **Ej konfigurerat** |
+| `core_comment`, `core_comment_revision` | fritext, författare | Kommunikation i ärenden | Handläggare | Läsrätt; interna kräver särskild rätt | **Ej konfigurerat** |
+| `core_attachment` + filer | filinnehåll, filnamn, uppladdare | Underlag i ärenden | Handläggare | Läsrätt på resursen | **Ej konfigurerat**; borttagning är mjuk (fil finns kvar tills gallring beslutas) |
+| `core_notification` | mottagare, ärendenummer | Information till handläggare | Systemet | Mottagaren | **Ej konfigurerat** |
+| `core_job`, `core_outbox` | ID:n, ev. principal-ID | Driftmekanik | Systemet | `core.jobs.read` | Rensning ej konfigurerad |
+
+Registerutdrag: `GET /api/v1/admin/people/{id}/export` sammanställer personpost, konto, ärenden som utdragsgöraren får
+läsa (övriga redovisas som antal) och moduldata via `IPersonDataContributor`. Utdraget auditloggas.
+
 Driftloggar (journald) innehåller korrelations-ID och ibland IP-adress; bevarande styrs av serverns loggpolicy.
 
 Utvecklings- och testdata är syntetiska. Testerna skapar konton med påhittade namn.

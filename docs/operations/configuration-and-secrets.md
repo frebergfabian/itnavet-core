@@ -25,6 +25,17 @@ Miljön väljs med `ASPNETCORE_ENVIRONMENT` (eller `DOTNET_ENVIRONMENT`). Saknas
 | `Network:KnownProxies` | nej | `127.0.0.1`, `::1` | Adresser vars `X-Forwarded-*` godtas. |
 | `RateLimits:AuthRequestsPerMinute` | nej | 20 | Per klientadress för inloggningsendpoints. |
 | `Web:RootPath` | nej | `wwwroot` | Katalog med byggt webbgränssnitt. |
+| `Business:TimeZone` | nej | `Europe/Stockholm` | Tidszon för ÅÅMM i ärendenummer. |
+| `Attachments:StoragePath` | ja | – | Godkända bilagor. Utanför webbroten, 0700 för appkontot. Säkerhetskopieras. |
+| `Attachments:QuarantinePath` | ja | – | Karantän före skanning. Samma filsystem som lagringen (flytt). |
+| `Attachments:MaxBytes` | nej | 26214400 | 25 MiB. |
+| `Attachments:ScanMode` | nej | `Required` | `Disabled` endast efter dokumenterat beslut. |
+| `Attachments:ClamdHost` / `ClamdPort` | nej | `127.0.0.1` / `3310` | Lokal clamd. Signaturer uppdateras offline (se övervakning). |
+| `Jobs:Enabled` | nej | `true` | Bakgrundsarbetare i appen. |
+| `Jobs:PollIntervalMilliseconds`, `LeaseSeconds`, `TimeoutSeconds`, `BatchSize` | nej | 2000, 300, 240, 20 | |
+| `Identity:GroupClaimMaxAgeHours` | nej | 12 | Äldre gruppanspråk ger ingen gruppåtkomst. |
+| `IdentityProviders:<nyckel>:*` | nej | – | OIDC-provider, se admin/organisations-and-identities.md. `ClientSecret` är en hemlighet. |
+| `RateLimits:RequestsPerMinute` | nej | 600 | Per konto/integration. |
 
 Produktionsprofilen vägrar starta om `Database:ConnectionString` innehåller ett utvecklingslösenord (`dev-only`).
 
