@@ -213,6 +213,14 @@ public sealed class JobRunner
 
     public async Task<int> RunOnceAsync(CancellationToken ct)
     {
+        using (var maintenanceScope = _scopes.CreateScope())
+        {
+            if ((await maintenanceScope.ServiceProvider.GetRequiredService<MaintenanceState>().GetAsync(ct)).On)
+            {
+                return 0;
+            }
+        }
+
         await EnqueueDueSchedulesAsync(ct);
         await DispatchOutboxAsync(ct);
         var processed = 0;
@@ -370,5 +378,37 @@ public sealed class ScanPendingAttachmentsJob(AttachmentService attachments) : I
         {
             await attachments.ScanAsync(id, ct);
         }
+    }
+}
+
+/// <summary>
+/// Underhållsläge som uppdateraren slår på under installation. Läses från databasen med kort
+/// cache. I underhållsläge avvisas ändrande API-anrop och bakgrundsjobb pausas.
+/// </summary>
+public sealed class MaintenanceState(IDbConnectionFactory db, TimeProvider time)
+{
+    private (DateTime At, bool On, string? Reason) _cached;
+
+    public async Task<(bool On, string? Reason)> GetAsync(CancellationToken ct)
+    {
+        var now = time.GetUtcNow().UtcDateTime;
+        if (now - _cached.At < TimeSpan.FromSeconds(2))
+        {
+            return (_cached.On, _cached.Reason);
+        }
+
+        try
+        {
+            await using var c = await db.OpenAsync(ct);
+            var row = await c.QuerySingleOrDefaultAsync<(bool On, string? Reason)>(
+                "SELECT maintenance_mode, maintenance_reason FROM core_installation WHERE id = 1");
+            _cached = (now, row.On, row.Reason);
+        }
+        catch (MySqlException)
+        {
+            _cached = (now, false, null);
+        }
+
+        return (_cached.On, _cached.Reason);
     }
 }

@@ -69,6 +69,25 @@ internal static partial class HttpSecurity
         await next();
     });
 
+    /// <summary>Under installation (underhållsläge) avvisas ändrande API-anrop med 503.</summary>
+    public static IApplicationBuilder UseMaintenanceGate(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api") && !IsSafe(ctx.Request.Method) && !ctx.Request.Path.StartsWithSegments("/api/v1/auth"))
+        {
+            var state = await ctx.RequestServices.GetRequiredService<ITNavet.Infrastructure.Work.MaintenanceState>().GetAsync(ctx.RequestAborted);
+            if (state.On)
+            {
+                ctx.Response.Headers.RetryAfter = "60";
+                await Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Underhåll pågår",
+                    detail: state.Reason ?? "IT-NAVET uppdateras. Ändringar kan göras igen när uppdateringen är klar.",
+                    type: "https://itnavet.se/problems/maintenance").ExecuteAsync(ctx);
+                return;
+            }
+        }
+
+        await next();
+    });
+
     private static bool IsSafe(string method) =>
         HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
 

@@ -30,6 +30,9 @@ internal sealed class AccessContext(
 
     public CancellationToken Aborted => Http.RequestAborted;
 
+    public async Task<bool> CanAnyScopeAsync(string permission) =>
+        Http.User.GetPrincipal() is { } p && await evaluator.AllowedInAnyScopeAsync(p, permission, Http.RequestAborted);
+
     public async Task<IReadOnlyList<MatchingGrant>?> GrantsIfAnyAsync(string permission)
     {
         var grants = await evaluator.GetGrantsAsync(Principal, permission, Http.RequestAborted);

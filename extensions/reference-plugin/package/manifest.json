@@ -1,0 +1,21 @@
+{
+  "id": "se.itnavet.filetransport",
+  "kind": "plugin",
+  "name": "Referensplugin: filtransport",
+  "publisher": "IT-NAVET (test)",
+  "version": "1.0.0",
+  "coreVersion": ">=0.1.0 <2.0.0",
+  "contractsVersion": "1",
+  "tablePrefix": "filetransport_",
+  "entryAssembly": "ITNavet.ReferencePlugin.dll",
+  "entryType": "ITNavet.ReferencePlugin.FileTransportPlugin",
+  "dependencies": [],
+  "permissions": [
+    { "key": "plugins.filetransport.read", "description": "Se filtransportens status." }
+  ],
+  "documentation": "docs/index.md",
+  "migrations": [],
+  "caseTypes": null,
+  "schedules": null,
+  "webAssets": null
+}

@@ -69,6 +69,8 @@ public static class InfrastructureServices
         services.AddScoped<Work.IJobHandler, Work.AttachmentScanJob>();
         services.AddScoped<Work.IJobHandler, Work.ScanPendingAttachmentsJob>();
         services.AddScoped<Work.IOutboxSubscriber, Work.CaseNotificationSubscriber>();
+        services.AddSingleton<Packages.PackageService>();
+        services.AddSingleton<Work.MaintenanceState>();
         services.AddScoped<IUserStore<UserAccount>, UserStore>();
         return services;
     }

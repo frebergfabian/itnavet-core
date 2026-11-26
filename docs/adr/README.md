@@ -15,3 +15,4 @@ ersätter det gamla; gamla ADR:er raderas inte.
 | [0008](0008-scopes-delegation.md) | Avgränsningar, delegering och listfiltrering | Accepterat |
 | [0009](0009-oidc-and-integrations.md) | IdP via OIDC och integrationsidentiteter | Accepterat |
 | [0010](0010-cases-jobs-files.md) | Ärenden, numrering, jobbkö, outbox och bilagor | Accepterat |
+| [0011](0011-extensions-and-updater.md) | Tillägg, signerade paket och separat uppdaterare | Accepterat |

@@ -27,6 +27,14 @@ public class ItNavetApp : IAsyncLifetime
 
     public string FilesPath => Path.Combine(_keysPath!, "files");
 
+    public PackageFactory Packages { get; private set; } = null!;
+
+    public string QuarantinePath => Path.Combine(_keysPath!, "packages");
+
+    public string ExtensionsRoot => Path.Combine(_keysPath!, "extensions");
+
+    public string TransportPath => Path.Combine(_keysPath!, "transport");
+
     public WebApplicationFactory<Program> Factory => _factory ?? throw new InvalidOperationException("Inte initierad.");
 
     /// <summary>Gör det möjligt för en testklass att ändra konfiguration innan instansen startar.</summary>
@@ -39,7 +47,28 @@ public class ItNavetApp : IAsyncLifetime
     {
         Database = await TestDatabase.CreateAsync();
         _keysPath = Path.Combine(Path.GetTempPath(), "itnavet-test-keys", Database.Name);
-        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        Packages = new PackageFactory(Path.Combine(_keysPath, "build"));
+        _factory = CreateFactory();
+
+        using var scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<BootstrapService>()
+            .CreateFirstSysadminAsync(AdminUserName, "Syntetisk Sysadmin", AdminPassword, "test", CancellationToken.None);
+    }
+
+    /// <summary>Startar om appen mot samma databas och nycklar (som efter en installation). Befintliga klienter blir ogiltiga.</summary>
+    public async Task RestartAsync()
+    {
+        if (_factory is not null)
+        {
+            await _factory.DisposeAsync();
+        }
+
+        _factory = CreateFactory();
+        _ = Factory.Services;
+        _admin = null;
+    }
+
+    private WebApplicationFactory<Program> CreateFactory() => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Testing");
             b.UseSetting("Database:ConnectionString", Database.RuntimeConnectionString);
@@ -47,10 +76,14 @@ public class ItNavetApp : IAsyncLifetime
             b.UseSetting("RateLimits:AuthRequestsPerMinute", "10000");
             b.UseSetting("Sessions:ActivityWriteIntervalSeconds", "1");
             b.UseSetting("RateLimits:RequestsPerMinute", "100000");
-            b.UseSetting("Attachments:StoragePath", Path.Combine(_keysPath, "files"));
-            b.UseSetting("Attachments:QuarantinePath", Path.Combine(_keysPath, "quarantine"));
+            b.UseSetting("Attachments:StoragePath", Path.Combine(_keysPath!, "files"));
+            b.UseSetting("Attachments:QuarantinePath", Path.Combine(_keysPath!, "quarantine"));
             b.UseSetting("Attachments:ScanMode", "Required");
             b.UseSetting("Jobs:Enabled", "false");
+            b.UseSetting("Packages:QuarantinePath", QuarantinePath);
+            b.UseSetting("Packages:TrustStorePath", Packages.TrustStorePath);
+            b.UseSetting("Packages:ExtensionsRoot", ExtensionsRoot);
+            b.UseSetting("Plugins:FileTransport:Directory", TransportPath);
             b.ConfigureTestServices(services => services.AddSingleton<ITNavet.Infrastructure.Work.IAttachmentScanner>(Scanner));
             foreach (var (key, value) in Settings)
             {
@@ -62,11 +95,6 @@ public class ItNavetApp : IAsyncLifetime
                 b.ConfigureTestServices(TestServices);
             }
         });
-
-        using var scope = Factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<BootstrapService>()
-            .CreateFirstSysadminAsync(AdminUserName, "Syntetisk Sysadmin", AdminPassword, "test", CancellationToken.None);
-    }
 
     /// <summary>Kör bakgrundsarbetet (schema, outbox, jobb) en gång, deterministiskt.</summary>
     public Task<int> RunJobsAsync() => Factory.Services.GetRequiredService<ITNavet.Infrastructure.Work.JobRunner>().RunOnceAsync(CancellationToken.None);

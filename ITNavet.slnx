@@ -1,8 +1,20 @@
 <Solution>
+  <Folder Name="/extensions/" />
+  <Folder Name="/extensions/reference-module/" />
+  <Folder Name="/extensions/reference-module/src/">
+    <Project Path="extensions/reference-module/src/ITNavet.Reference.csproj" />
+  </Folder>
+  <Folder Name="/extensions/reference-plugin/" />
+  <Folder Name="/extensions/reference-plugin/src/">
+    <Project Path="extensions/reference-plugin/src/ITNavet.ReferencePlugin.csproj" />
+  </Folder>
   <Folder Name="/src/">
+    <Project Path="src/ITNavet.Contracts/ITNavet.Contracts.csproj" />
     <Project Path="src/ITNavet.Core/ITNavet.Core.csproj" />
     <Project Path="src/ITNavet.Host/ITNavet.Host.csproj" />
     <Project Path="src/ITNavet.Infrastructure/ITNavet.Infrastructure.csproj" />
+    <Project Path="src/ITNavet.PackageTool/ITNavet.PackageTool.csproj" />
+    <Project Path="src/ITNavet.Updater/ITNavet.Updater.csproj" />
   </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/integration/">

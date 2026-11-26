@@ -1,0 +1,42 @@
+{
+  "id": "se.itnavet.reference",
+  "kind": "module",
+  "name": "Referensmodul",
+  "publisher": "IT-NAVET (test)",
+  "version": "1.0.0",
+  "coreVersion": ">=0.1.0 <2.0.0",
+  "contractsVersion": "1",
+  "tablePrefix": "reference_",
+  "entryAssembly": "ITNavet.Reference.dll",
+  "entryType": "ITNavet.Reference.ReferenceModule",
+  "dependencies": [],
+  "permissions": [
+    { "key": "modules.reference.read", "description": "Läsa referensmodulens anteckningar." },
+    { "key": "modules.reference.write", "description": "Skriva anteckningar och hantera referensärenden." }
+  ],
+  "documentation": "docs/index.md",
+  "migrations": ["migrations/001_initial.sql"],
+  "caseTypes": [
+    {
+      "typeKey": "reference.request",
+      "prefix": "REF",
+      "name": "Referensärende",
+      "readPermission": "modules.reference.read",
+      "createPermission": "modules.reference.write",
+      "updatePermission": "modules.reference.write",
+      "initialStatus": "open",
+      "statuses": [
+        { "key": "open", "label": "Öppen", "closed": false },
+        { "key": "done", "label": "Klar", "closed": true }
+      ],
+      "transitions": [
+        { "from": "open", "to": "done", "requiresResolution": true },
+        { "from": "done", "to": "open", "requiresResolution": false }
+      ]
+    }
+  ],
+  "schedules": [
+    { "key": "reference.cleanup", "jobKind": "reference.cleanup", "intervalSeconds": 3600 }
+  ],
+  "webAssets": null
+}

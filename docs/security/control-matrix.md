@@ -20,7 +20,11 @@ Status: **Finns** = implementerat och verifierat med automatiskt test; **Delvis*
 | V4 API and Web Service | Enhetliga fel utan interna detaljer | Finns | ProblemDetails, korrelations-ID | `Api_errors_are_problem_details...` |
 | V4 | OpenAPI med behörighetsskyddad Swagger | Planerad | B | – |
 | V5 File Handling | Streamad uppladdning, gräns, vitlista med signatur, karantän, skanning, nedladdning som attachment i sandlåda, fil-ID kräver resurs | Finns | `AttachmentService`, `WorkEndpoints` | `Attachments_are_quarantined...`, `Unavailable_scanner...`, `Oversized_upload...`, `CaseIsolationTests` |
-| V5 | Paketuppladdning | Planerad | E | SEC-07 |
+| V5 | Paketuppladdning: karantän, storlek, disk, arkivregler (zip-slip, länkar, dubbletter, typer, komprimeringsgrad) | Finns | `PackageService`, `ArchiveValidator` | `PackageSecurityTests` (SEC-07) |
+| V15 | Signerade paket från förbetrodda nycklar; ingen kodladdning före installation | Finns | `PackageReader`, `TrustStore`, `ExtensionLoader` | SEC-07, SEC-10 |
+| V15 | Godkännande bundet till plan och paket; uppdateraren omverifierar | Finns | `PackageService`, `UpdateEngine` | SEC-08 |
+| V15 | Tillägg kan inte deklarera Core-permissions eller skapa beroendecykler | Finns | `ManifestRules`, `DependencyRules`, preflight | `ExtensionRulesTests`, SEC-09 |
+| V16 | Installationsjournal läsbar efter krasch, återupptagning eller recovery_required | Finns | `UpdateEngine` | SEC-13 |
 | V1 | Sanerad Markdown (ingen HTML, inga bilder, säkra länkar) | Finns | `SafeMarkdown` | `Comments_are_sanitized...` |
 | V2 | Idempotens och unika ärendenummer | Finns | `CaseStore` | `Concurrent_creation_across_month_boundary...`, `Retries_with_same_idempotency_key...` (SEC-12) |
 | V14 | CSV-export utan formelinjektion | Finns | `WorkEndpoints.Csv` | `Search_and_export_only_cover_visible_cases` |
@@ -71,6 +75,11 @@ Status: **Finns** = implementerat och verifierat med automatiskt test; **Delvis*
 | SEC-06 | Verifierat: CSRF (inloggning, ärenden, uppladdning), mass assignment (person, ärende), SQL-injektion (sökning, sortering, identifierare), XSS (Markdown), fil-ID (`CaseIsolationTests`). |
 | SEC-12 | Verifierat (`Concurrent_creation_across_month_boundary...`, `Retries_with_same_idempotency_key...`, `Exhausted_period...`). |
 | SEC-17 | Verifierat (`JobTests`). |
-| SEC-07 – SEC-10, SEC-13, SEC-16 | Leverans D–E. |
+| SEC-07 | Verifierat (`Tampered_unsigned_unknown_publisher_and_zip_slip...`, `Oversized_upload...`). |
+| SEC-08 | Verifierat (`Changed_plan_or_package_invalidates_approval`, `Approval_is_rechecked...`). |
+| SEC-09 | Verifierat (`Package_declaring_core_permission...`, `Package_with_dependency_cycle...`, `ExtensionRulesTests`). |
+| SEC-10 | Verifierat (`Approval_and_install_require_their_own_rights...`). |
+| SEC-13 | Verifierat (`RecoveryRequiredTests`, `InterruptedRunTests`). |
+| SEC-16 | Delvis: installation från offlinepaket utan nätverk verifierad i testmiljö; helhetskontroll i leverans G. |
 | SEC-14 | Leverans E/G. |
 | SEC-15 | Leverans F (grund: inga data i webbläsarlagring efter utloggning är kontrollerat i E2E-körning). |

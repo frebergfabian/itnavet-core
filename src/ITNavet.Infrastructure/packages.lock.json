@@ -20,6 +20,9 @@
         "resolved": "2.6.2",
         "contentHash": "dlTc/tsBa42szdvpj4nrHvQVUb0gsMwR9HT6J0Zz2OSqfP0CdYlGw+qQPqCpbnO97idfvclSjKYtM6y5QaBQaQ=="
       },
+      "itnavet.contracts": {
+        "type": "Project"
+      },
       "itnavet.core": {
         "type": "Project"
       }

@@ -6,5 +6,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\ITNavet.Host\ITNavet.Host.csproj" />
+    <ProjectReference Include="..\..\..\src\ITNavet.Updater\ITNavet.Updater.csproj" />
+    <!-- Referenstilläggen byggs för att paketeras i tester; de laddas aldrig direkt av testprocessen. -->
+    <ProjectReference Include="..\..\..\extensions\reference-module\src\ITNavet.Reference.csproj" ReferenceOutputAssembly="false" OutputItemType="ReferenceExtension" />
+    <ProjectReference Include="..\..\..\extensions\reference-plugin\src\ITNavet.ReferencePlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="ReferenceExtension" />
   </ItemGroup>
 </Project>

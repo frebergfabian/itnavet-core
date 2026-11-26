@@ -23,4 +23,7 @@ säkerhetssandlåda, och ett deklarerat permission-set kan inte hindra fientlig 
 - tillitsrötter kommer från driftsatt konfiguration, aldrig från paketet;
 - mindre betrodd kod kräver ett separat arkitekturbeslut om process/container med egen identitet och nätpolicy.
 
-Paketverifiering, installationsplan och godkännande beskrivs här när leverans D och E byggs.
+Kedjan: utgivarens privata nyckel → signatur över checksummekatalogen → filhashar → manifestregler → plan →
+godkännande (plan- och pakethash) → uppdateraren verifierar allt igen med sin egen tillitslista → installerade filer
+hashkontrolleras vid varje start. Webbappens konto kan skriva i karantänen men inte i installationskatalogerna;
+uppdateraren kör som eget konto med migreringskontot och fasta kommandon.

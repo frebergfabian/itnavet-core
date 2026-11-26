@@ -22,6 +22,10 @@ public static partial class RuntimeGrants
         ["core_case_history"] = "SELECT, INSERT",
         ["core_comment_revision"] = "SELECT, INSERT",
         ["core_case_sequence"] = "SELECT, INSERT, UPDATE",
+        // Installationer utförs av uppdateraren med eget konto. Appen läser journal och installerade versioner.
+        ["core_installation_step"] = "SELECT",
+        ["core_extension_version"] = "SELECT",
+        ["core_extension"] = "SELECT, UPDATE",
     };
 
     private const string DefaultPrivileges = "SELECT, INSERT, UPDATE, DELETE";

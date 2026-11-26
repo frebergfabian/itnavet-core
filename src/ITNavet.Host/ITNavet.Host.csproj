@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ITNavet.Core\ITNavet.Core.csproj" />
+    <ProjectReference Include="..\ITNavet.Contracts\ITNavet.Contracts.csproj" />
     <ProjectReference Include="..\ITNavet.Infrastructure\ITNavet.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>

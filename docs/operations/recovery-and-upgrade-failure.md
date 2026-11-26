@@ -1,7 +1,25 @@
 # Återställning vid migrations- och uppgraderingsfel
 
-Detta dokument beskriver det som finns i leverans A: fel i databasmigrationer. Den separata uppdateraren,
-underhållsläge och automatisk återställningspunkt tillkommer i leverans E och beskrivs då här.
+Gäller migrationer som körs med `migrate` och installationer som körs av `ITNavet.Updater`.
+
+## Installationskörningar
+
+Uppdateraren journalför varje steg i `core_installation_step` och i `Updater:JournalPath/<körning>.log`.
+
+| Läge | Betydelse | Åtgärd |
+|---|---|---|
+| `failed` | Fel före migrationer (verifiering, underhållsläge, återställningspunkt, uppackning). Inga data ändrade, underhållsläget avslaget. | Rätta orsaken (journalen), validera och godkänn på nytt. |
+| `recovery_required` | Fel under eller efter migrationer, eller avbrott som inte kan återupptas säkert. **Underhållsläget ligger kvar.** | Följ förfarandet nedan. Inga nya körningar kan begäras. |
+| Avbruten (`running` efter krasch) | `ITNavet.Updater recover` (körs också före varje `run-pending`) återupptar om inget muterande steg är ofullbordat och migreringsjournalen är hel; annars `recovery_required`. | – |
+
+Efter `recovery_required`: läs journalen, avgör om installationen kan slutföras (alla migrationer klara, felet låg i omstart
+eller readiness) eller om återställningspunkten ska återställas (`ops/backup/restore.sh`). Slå av underhållsläget först när
+`/health/ready` är `Healthy`:
+
+```sql
+UPDATE core_installation SET maintenance_mode = 0, maintenance_reason = NULL WHERE id = 1;
+UPDATE core_installation_run SET status = 'failed', error_message = CONCAT(error_message, ' / hanterad: <ärende>') WHERE id = '<körning>';
+```
 
 ## Symptom
 

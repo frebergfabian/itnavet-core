@@ -10,11 +10,14 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ITNavet.Core\ITNavet.Core.csproj" />
+    <ProjectReference Include="..\ITNavet.Contracts\ITNavet.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Migrations\Sql\**\*.sql" LogicalName="ITNavet.Migrations.%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ITNavet.UnitTests" />
+    <InternalsVisibleTo Include="ITNavet.Updater" />
+    <InternalsVisibleTo Include="ITNavet.IntegrationTests" />
   </ItemGroup>
 </Project>

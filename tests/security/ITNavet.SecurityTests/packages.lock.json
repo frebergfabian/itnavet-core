@@ -490,12 +490,16 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
+      "itnavet.contracts": {
+        "type": "Project"
+      },
       "itnavet.core": {
         "type": "Project"
       },
       "itnavet.host": {
         "type": "Project",
         "dependencies": {
+          "ITNavet.Contracts": "[0.1.0, )",
           "ITNavet.Core": "[0.1.0, )",
           "ITNavet.Infrastructure": "[0.1.0, )",
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "[10.0.15, )",
@@ -506,6 +510,7 @@
         "type": "Project",
         "dependencies": {
           "Dapper": "[2.1.89, )",
+          "ITNavet.Contracts": "[0.1.0, )",
           "ITNavet.Core": "[0.1.0, )",
           "Markdig": "[1.5.1, )",
           "MySqlConnector": "[2.6.2, )"
@@ -515,8 +520,15 @@
         "type": "Project",
         "dependencies": {
           "ITNavet.Host": "[0.1.0, )",
+          "ITNavet.Updater": "[0.1.0, )",
           "Microsoft.AspNetCore.Mvc.Testing": "[10.0.15, )",
           "xunit.v3.extensibility.core": "[4.0.3, )"
+        }
+      },
+      "itnavet.updater": {
+        "type": "Project",
+        "dependencies": {
+          "ITNavet.Infrastructure": "[0.1.0, )"
         }
       },
       "Dapper": {

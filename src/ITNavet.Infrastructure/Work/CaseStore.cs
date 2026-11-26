@@ -130,9 +130,9 @@ public sealed class CaseStore
             await c.ExecuteAsync(
                 """
                 INSERT INTO core_resource (id, resource_type, organisation_id, organisation_unit_id, module_id, created_at)
-                VALUES (@id, 'core.case', @OrganisationId, @OrganisationUnitId, @module, @utc)
+                VALUES (@id, @TypeKey, @OrganisationId, @OrganisationUnitId, @module, @utc)
                 """,
-                new { id, input.OrganisationId, input.OrganisationUnitId, module = type.ModuleId, utc }, tx);
+                new { id, input.TypeKey, input.OrganisationId, input.OrganisationUnitId, module = type.ModuleId, utc }, tx);
             await c.ExecuteAsync(
                 """
                 INSERT INTO core_case (id, organisation_id, organisation_unit_id, module_id, type_key, case_number, period, sequence_number,

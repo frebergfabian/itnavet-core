@@ -1,6 +1,7 @@
 using System.Net;
 using System.Threading.RateLimiting;
 using ITNavet.Host.Endpoints;
+using ITNavet.Host.Extensions;
 using ITNavet.Host.Security;
 using ITNavet.Infrastructure;
 using ITNavet.Infrastructure.Data;
@@ -137,6 +138,20 @@ internal static class HostSetup
         });
 
         services.AddHostedService<ITNavet.Infrastructure.Work.JobWorkerService>();
+        services.AddCoreServicesForExtensions();
+        services.AddOptions<ITNavet.Infrastructure.Packages.PackageLimits>().Bind(builder.Configuration.GetSection(ITNavet.Infrastructure.Packages.PackageLimits.Section));
+        // Tillägg laddas vid start; installation, aktivering och avstängning kräver omstart.
+        if (builder.Configuration.GetValue("Extensions:Enabled", true) &&
+            builder.Configuration["Database:ConnectionString"] is { Length: > 0 } extensionConnection)
+        {
+            using var loggerFactory = LoggerFactory.Create(l => l.AddConsole());
+            ITNavet.Infrastructure.Packages.ExtensionLoader.Load(extensionConnection, services, loggerFactory.CreateLogger("ITNavet.Extensions"));
+        }
+        else
+        {
+            services.AddSingleton(new ITNavet.Infrastructure.Packages.ExtensionRegistry([]));
+        }
+
         services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
             .AddCheck<SchemaHealthCheck>("schema", tags: ["ready"])
@@ -170,6 +185,7 @@ internal static class HostSetup
         app.UseAuthentication();
         app.UseRateLimiter();
         app.UseApiAntiforgery();
+        app.UseMaintenanceGate();
         app.UseAuthorization();
 
         // Publika hälsokontroller visar endast status. Detaljer kräver core.system.status.read.
@@ -182,6 +198,8 @@ internal static class HostSetup
         app.MapRegisterEndpoints();
         app.MapAccessAdminEndpoints();
         app.MapWorkEndpoints();
+        app.MapExtensionEndpoints();
+        app.MapPackageEndpoints();
 
         app.Map("/api/{**rest}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Resursen finns inte"));
         app.MapFallback(async ctx =>
