@@ -50,7 +50,9 @@ internal static partial class HttpSecurity
     /// </summary>
     public static IApplicationBuilder UseApiAntiforgery(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
     {
-        if (ctx.Request.Path.StartsWithSegments("/api") && !IsSafe(ctx.Request.Method))
+        // API-nyckelanrop bär inga omgivande inloggningsuppgifter (cookies) och kan inte förfalskas
+        // av en annan webbplats utan CORS, så de undantas. Cookieanrop kontrolleras alltid.
+        if (ctx.Request.Path.StartsWithSegments("/api") && !IsSafe(ctx.Request.Method) && !ApiKeyHandler.HasApiKey(ctx.Request))
         {
             var antiforgery = ctx.RequestServices.GetRequiredService<IAntiforgery>();
             if (!await antiforgery.IsRequestValidAsync(ctx))

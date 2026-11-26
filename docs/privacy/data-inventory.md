@@ -12,6 +12,11 @@ leverans som lägger till fält. Informationsklassning görs av kommunen (öppet
 | `core_audit_event` | aktörens konto-ID, IP-adress, operation, säker detaljbeskrivning (t.ex. användarnamn vid bootstrap, orsak vid MFA-återställning) | Säkerhetsaudit, incidentutredning | Plattformen | `core.audit.read` | **Ej konfigurerat** – egen bevaranderegel krävs (specifikationen avsnitt 14) |
 | `core_role_assignment`, `core_permission_grant` | konto-ID | Behörighetsstyrning | Administration | Admin | Så länge tilldelningen gäller; historik i audit |
 
+| `core_organisation`, `core_organisation_unit`, `core_place` | inga (organisationsuppgifter) | Organisationsstruktur och avgränsning | Administration | `core.organisations.read`, `core.places.read` | Så länge organisationen finns; inaktivering bevarar historik |
+| `core_person` | namn, e-post, telefon, hemvist, katalog-ID | Verksamhetsreferens för ärenden och moduler | Lokal registrering eller katalogimport | `core.people.read` på hemvisten | **Ej konfigurerat** |
+| `core_external_identity`, `core_user_external_group` | IdP-issuer, subject, grupp-ID, senaste inloggning | Kontolänkning och gruppbaserad åtkomst | IdP vid inloggning | Ingen läsåtkomst via API (används i behörighetsbeslut) | Grupper ersätts vid varje inloggning |
+| `core_service_identity`, `core_service_key` | ägarens konto-ID | Integrationer | Administration | `core.service_identities.manage` | Så länge identiteten finns |
+
 Driftloggar (journald) innehåller korrelations-ID och ibland IP-adress; bevarande styrs av serverns loggpolicy.
 
 Utvecklings- och testdata är syntetiska. Testerna skapar konton med påhittade namn.

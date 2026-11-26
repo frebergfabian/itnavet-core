@@ -87,9 +87,11 @@ internal static class HostSetup
         var services = builder.Services;
         services.AddItNavetInfrastructure(builder.Configuration);
         services.AddItNavetDataProtection(builder.Configuration, builder.Environment);
-        services.AddItNavetAuthentication();
+        services.AddItNavetAuthentication(builder.Configuration);
         services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermissionHandler>();
+        services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, InteractiveMfaHandler>();
+        services.AddExceptionHandler<DomainExceptionHandler>();
         services.AddAuthorization();
         services.AddHttpContextAccessor();
 
@@ -110,9 +112,14 @@ internal static class HostSetup
         });
 
         var authPerMinute = builder.Configuration.GetValue("RateLimits:AuthRequestsPerMinute", 20);
+        var perPrincipal = builder.Configuration.GetValue("RateLimits:RequestsPerMinute", 600);
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            // Gäller både människor och integrationer: per konto/identitet, annars per adress.
+            o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => RateLimitPartition.GetFixedWindowLimiter(
+                http.User.GetPrincipal() is { } p ? $"{p.Kind}:{p.Id}" : $"ip:{http.Connection.RemoteIpAddress}",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = perPrincipal, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             o.AddPolicy(RateLimitPolicies.Auth, http => RateLimitPartition.GetFixedWindowLimiter(
                 http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = authPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -171,6 +178,8 @@ internal static class HostSetup
         app.MapAuthEndpoints();
         app.MapMeEndpoints();
         app.MapAdminEndpoints();
+        app.MapRegisterEndpoints();
+        app.MapAccessAdminEndpoints();
 
         app.Map("/api/{**rest}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Resursen finns inte"));
         app.MapFallback(async ctx =>

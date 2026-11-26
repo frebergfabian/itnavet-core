@@ -38,6 +38,47 @@ Hastighetsbegränsning: `RateLimits:AuthRequestsPerMinute` per klientadress (sta
 | GET | `/audit?before=&operation=&actorUserId=&limit=` | `core.audit.read` | senaste först, högst 200 per sida |
 | GET | `/system/status` | `core.system.status.read` | version, miljö, hälsokontroller med beskrivning |
 
+## Register (leverans B)
+
+Alla objekt bär en ansvarig organisation. Listor filtreras i servern före antal och sidor; ett objekt utan läsrätt
+svarar `404`. Ändringar kräver `If-Match: "<version>"` (saknas: `428`, fel version: `412`). Svar på enskilda objekt har `ETag`.
+
+| Metod | Sökväg | Permission |
+|---|---|---|
+| GET/POST, GET/PUT `{id}` | `/api/v1/organisations` | `core.organisations.read` / `.manage` (Global för skapa/ändra) |
+| GET `?organisationId=`, POST, PUT `{id}`, POST `{id}/move` (`preview`) | `/api/v1/organisation-units` | `core.organisations.read` / `.manage` i organisationen |
+| GET `?parentId=`, POST, PUT `{id}` | `/api/v1/places` | `core.places.read` / `.manage` |
+| GET `?q=&page=&pageSize=`, GET/PUT `{id}`, POST | `/api/v1/people` | `core.people.read` / `.manage` på personens hemvist |
+| POST | `/api/v1/people/import` | `core.people.import` |
+
+PUT av person godtar bara `displayName`, `email`, `phone`, `isActive`; andra fält ger `400`.
+
+## Behörighetsadministration (leverans B) – `/api/v1/admin`
+
+| Sökväg | Permission |
+|---|---|
+| `GET /users`, `GET /users/{id}`, `POST /users`, `POST /users/{id}/deactivate\|activate` | `core.users.read` / `.manage` |
+| `GET /users/{id}/effective-access`, `GET /permissions/evaluate` | `core.access.evaluate` |
+| `GET /permissions`, `GET /roles`, `GET /roles/{id}`, `GET /matrix` | `core.roles.read` |
+| `POST /roles`, `PUT /roles/{id}/permissions` (`preview`, `If-Match`) | `core.roles.manage` |
+| `GET/POST/DELETE /role-assignments`, `/grants` | `core.access.assign` + delegering |
+| `GET/POST/DELETE /delegations` | `core.access.delegate` + `core.access.global` |
+| `GET/POST/DELETE /group-mappings` | `core.group_mappings.manage` + delegering |
+| `/service-identities`, `/{id}/keys`, `/{id}/deactivate` | `core.service_identities.manage` |
+
+Skyddade ändringar svarar `403` med `type` `.../reauthentication_required` tills `POST /api/v1/auth/reauthenticate`
+(`{ password, code }`) gjorts inom 10 minuter.
+
+## Extern inloggning
+
+`GET /api/v1/auth/providers` listar IdP:er. `GET /api/v1/auth/oidc/{nyckel}/login` startar inloggningen;
+callback tas emot på `/signin-oidc-{nyckel}`.
+
+## Integrationer
+
+Header `Authorization: ApiKey itn_...`. Inga CSRF-token krävs. Hastighetsbegränsning per identitet
+(`RateLimits:RequestsPerMinute`, standard 600).
+
 ## Hälsa
 
 | Sökväg | Innehåll |

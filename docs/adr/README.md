@@ -12,3 +12,5 @@ ersätter det gamla; gamla ADR:er raderas inte.
 | [0005](0005-sessions-and-authorisation-checks.md) | Serverlagrade sessioner och behörighetskontroll mot databasen vid varje anrop | Accepterat |
 | [0006](0006-frontend-stack.md) | React, TypeScript, Vite och React Router utan komponentbibliotek | Accepterat |
 | [0007](0007-https-in-development.md) | HTTPS även i lokal utveckling | Accepterat |
+| [0008](0008-scopes-delegation.md) | Avgränsningar, delegering och listfiltrering | Accepterat |
+| [0009](0009-oidc-and-integrations.md) | IdP via OIDC och integrationsidentiteter | Accepterat |

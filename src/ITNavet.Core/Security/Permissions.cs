@@ -15,6 +15,25 @@ public static class CorePermissions
 
     /// <summary>Läsa detaljerad driftstatus (publik liveness/readiness visar bara minimalt).</summary>
     public const string SystemStatusRead = "core.system.status.read";
+
+    public const string OrganisationsRead = "core.organisations.read";
+    public const string OrganisationsManage = "core.organisations.manage";
+    public const string PlacesRead = "core.places.read";
+    public const string PlacesManage = "core.places.manage";
+    public const string PeopleRead = "core.people.read";
+    public const string PeopleManage = "core.people.manage";
+    public const string UsersRead = "core.users.read";
+    public const string UsersManage = "core.users.manage";
+    public const string RolesRead = "core.roles.read";
+    public const string RolesManage = "core.roles.manage";
+    public const string AccessAssign = "core.access.assign";
+    public const string AccessEvaluate = "core.access.evaluate";
+    public const string AccessDelegate = "core.access.delegate";
+
+    /// <summary>DANGER: dela ut globala rättigheter och skyddade roller. Kräver förnyad inloggning.</summary>
+    public const string AccessGlobal = "core.access.global";
+    public const string GroupMappingsManage = "core.group_mappings.manage";
+    public const string ServiceIdentitiesManage = "core.service_identities.manage";
 }
 
 /// <summary>Stabila nycklar för systemroller.</summary>

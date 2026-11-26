@@ -24,6 +24,8 @@ public sealed record EnrollmentConfirmed(IReadOnlyList<string> RecoveryCodes);
 
 public sealed record RecoveryLoginResponse(int RemainingRecoveryCodes);
 
+public sealed record ReauthRequest(string? Password, string? Code);
+
 /// <summary>
 /// Lokal administratörsinloggning: lösenord, därefter TOTP eller återställningskod.
 /// Alla felvägar ger samma svar så att svaret inte avslöjar om ett konto finns, är spärrat
@@ -52,6 +54,12 @@ internal static class AuthEndpoints
         group.MapPost("/enrollment", StartEnrollmentAsync).RequireRateLimiting(RateLimitPolicies.Auth);
         group.MapPost("/enrollment/confirm", ConfirmEnrollmentAsync).RequireRateLimiting(RateLimitPolicies.Auth);
         group.MapPost("/logout", LogoutAsync).RequireAuthorization();
+        group.MapPost("/reauthenticate", ReauthenticateAsync).RequireRateLimiting(RateLimitPolicies.Auth).RequireAuthorization();
+        group.MapGet("/providers", (IdentityProviderRegistry registry) => Results.Ok(registry.Providers));
+        group.MapGet("/oidc/{key}/login", (string key, IdentityProviderRegistry registry) =>
+            registry.Providers.Any(p => p.Key == key)
+                ? Results.Challenge(new AuthenticationProperties { RedirectUri = "/" }, [AuthSchemes.OidcPrefix + key])
+                : Results.NotFound());
     }
 
     private static async Task<IResult> LoginAsync(
@@ -235,6 +243,44 @@ internal static class AuthEndpoints
         var sessionId = await sessions.SignInAsync(http, user, "pwd otp");
         await audit.WriteAsync(Event(http, AuditOperations.MfaEnrolled, AuditOutcome.Success, user.Id, ("session", sessionId.ToString())), ct);
         return Results.Ok(new EnrollmentConfirmed(codes));
+    }
+
+    /// <summary>
+    /// Förnyad inloggning för skyddade åtgärder: lösenord och en ny engångskod. Gäller i tio minuter
+    /// för den aktuella sessionen. Felaktiga försök räknas mot spärren.
+    /// </summary>
+    private static async Task<IResult> ReauthenticateAsync(
+        ReauthRequest request,
+        HttpContext http,
+        UserManager<UserAccount> users,
+        TotpReplayGuard replay,
+        ISessionStore sessions,
+        IAuditWriter audit)
+    {
+        var ct = http.RequestAborted;
+        var sessionId = http.User.GetSessionId();
+        var user = http.User.GetUserId() is { } id ? await users.FindByIdAsync(id.ToString()) : null;
+        if (user is null || sessionId is null || !http.User.IsInteractiveMfaSession() || await users.IsLockedOutAsync(user))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Förnyad inloggning är inte möjlig för sessionen");
+        }
+
+        var code = NormalizeTotp(request.Code);
+        var ok = !string.IsNullOrEmpty(request.Password) && request.Password.Length <= 256 &&
+            await users.CheckPasswordAsync(user, request.Password) && code is not null &&
+            await users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code) &&
+            await replay.TryConsumeAsync(user.Id, code, ct);
+        if (!ok)
+        {
+            await users.AccessFailedAsync(user);
+            await audit.WriteAsync(Event(http, AccessAuditOperations.Reauthenticated, AuditOutcome.Failure, user.Id), ct);
+            return Fail("Lösenord eller engångskod stämmer inte.");
+        }
+
+        await users.ResetAccessFailedCountAsync(user);
+        await sessions.MarkReauthenticatedAsync(sessionId.Value, ct);
+        await audit.WriteAsync(Event(http, AccessAuditOperations.Reauthenticated, AuditOutcome.Success, user.Id), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> LogoutAsync(HttpContext http, ISessionStore sessions, IAuditWriter audit)

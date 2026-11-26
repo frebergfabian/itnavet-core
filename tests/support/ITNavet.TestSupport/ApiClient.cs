@@ -50,7 +50,7 @@ public sealed class ApiClient(HttpClient http) : IDisposable
         set => _csrf = value;
     }
 
-    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body = null, bool withCsrf = true)
+    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body = null, bool withCsrf = true, string? ifMatch = null)
     {
         if (withCsrf && _csrf is null && method != HttpMethod.Get)
         {
@@ -66,6 +66,11 @@ public sealed class ApiClient(HttpClient http) : IDisposable
         if (withCsrf && _csrf is not null)
         {
             request.Headers.Add("X-CSRF-TOKEN", _csrf);
+        }
+
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
         }
 
         if (_cookies.Count > 0)
@@ -111,6 +116,23 @@ public sealed class ApiClient(HttpClient http) : IDisposable
     public Task<HttpResponseMessage> GetAsync(string url) => SendAsync(HttpMethod.Get, url, withCsrf: false);
 
     public Task<HttpResponseMessage> DeleteAsync(string url) => SendAsync(HttpMethod.Delete, url);
+
+    public Task<HttpResponseMessage> PutAsync(string url, object body, string? ifMatch) => SendAsync(HttpMethod.Put, url, body, ifMatch: ifMatch);
+
+    /// <summary>POST som förväntar 200 och returnerar JSON.</summary>
+    public async Task<JsonElement> PostOkAsync(string url, object? body = null)
+    {
+        var response = await PostAsync(url, body);
+        await EnsureAsync(response, HttpStatusCode.OK);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    public async Task<JsonElement> GetOkAsync(string url)
+    {
+        var response = await GetAsync(url);
+        await EnsureAsync(response, HttpStatusCode.OK);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
 
     public async Task<string> LoginPasswordAsync(string userName, string password)
     {

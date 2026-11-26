@@ -33,9 +33,13 @@ Status: **Finns** = implementerat och verifierat med automatiskt test; **Delvis*
 | V7 | Användaren ser och avslutar sina sessioner | Finns | `/api/v1/me/sessions` | `User_can_list_and_revoke...`, `Cannot_revoke_another_users_session` |
 | V8 Authorization | Central beslutspunkt, neka som standard, Deny vinner | Finns | `AccessRules`, `IAccessEvaluator` | `AccessRulesTests`, `Direct_user_deny_wins...` |
 | V8 | Ändrad behörighet slår igenom direkt | Finns | Ingen cache, kontroll per anrop | `Removed_role_assignment_takes_effect...` |
-| V8 | Objekt- och organisationsnivå | Planerad | B/C | SEC-01, SEC-02, SEC-18 |
+| V8 | Objekt- och organisationsnivå | Finns (register) | `AccessRules`, `AccessSqlFilter`, 404 för dolda objekt | `OrganisationIsolationTests`, `Sql_list_filter_matches_detail_decisions` |
+| V8 | Skydd mot privilegieeskalering, delegering | Finns | `AssignmentPolicy`, förnyad inloggning | `DelegationTests`, `DelegationSecurityTests` |
+| V8 | Mass assignment | Finns | Explicita DTO:er, vitlista för person-PUT | `Person_update_rejects_unknown_fields...` |
+| V2 | Optimistisk samtidighet | Finns | Version + If-Match/ETag | `Person_update_rejects_unknown_fields_and_requires_current_version`, rolländring |
 | V9 Self-contained Tokens | – | Ej tillämplig | Inga JWT; serversessioner | – |
-| V10 OAuth and OIDC | Issuer, audience, signatur, state, nonce, PKCE | Planerad | B | SEC-05 |
+| V10 OAuth and OIDC | Issuer, audience, signatur, state, nonce, PKCE | Finns | ASP.NET OIDC-hanterare, länkning på issuer+sub | `ExternalIdentityTests` (SEC-05) |
+| V6 | Integrationsnycklar: rotation, återkallelse, hashade, aldrig admin | Finns | `ServiceIdentityStore`, `ApiKeyHandler` | `ServiceIdentityTests` (SEC-11) |
 | V11 Cryptography | Endast plattformens kryptografi | Finns | Identity, Data Protection | Kodgranskning |
 | V12 Secure Communication | TLS i Nginx, HTTPS även lokalt | Delvis | ADR 0007; Nginx-konfiguration i G | – |
 | V13 Configuration | Hemligheter utanför Git; produktionsprofil nekar utvecklingsvärden; nyckelkatalogens rättigheter | Finns | `HostSetup` | Manuell kontroll; test planeras |
@@ -53,10 +57,15 @@ Status: **Finns** = implementerat och verifierat med automatiskt test; **Delvis*
 
 | ID | Status efter leverans A |
 |---|---|
-| SEC-01, SEC-02, SEC-04, SEC-05, SEC-18 | Leverans B. SEC-02 är verifierat för Global-scope (`Direct_user_deny_wins_over_role_allow`). |
-| SEC-03 | Verifierat för rolltilldelning och Global-scope (`Removed_role_assignment_takes_effect_on_next_request_with_active_session`). Utökas i B. |
+| SEC-01 | Register verifierade (`OrganisationIsolationTests`): läsa, ändra, söka, räkna. Ärenden, export och bilagor i C. |
+| SEC-02 | Verifierat i lista och detalj (`Role_allow_and_direct_user_deny...`, `Deny_on_subunit...`). |
+| SEC-03 | Verifierat (`Removed_role_assignment_takes_effect...`, `Removed_assignment_stops_access_on_next_request`). |
+| SEC-04 | Verifierat (`DelegationSecurityTests`, `DelegationTests`). |
+| SEC-05 | Verifierat (`ExternalIdentityTests`): förfalskad issuer, okänd nyckel, fel audience, manipulerat state, callback utan start, saknade/ofullständiga/föråldrade grupper. |
+| SEC-11 | Verifierat (`ServiceIdentityTests`). |
+| SEC-18 | Verifierat (`Company_membership_under_municipality...`, `Unit_cannot_be_moved_to_another_organisation`, `Moving_unit_previews_inherited_rights...`). |
 | SEC-06 | Delvis: CSRF och SQL-injektion (identifierare) verifierade. Mass assignment, XSS och fil-ID i B/C. |
-| SEC-07 – SEC-11, SEC-13, SEC-16, SEC-17 | Leverans B–E. |
+| SEC-07 – SEC-10, SEC-13, SEC-16, SEC-17 | Leverans C–E. |
 | SEC-12 | Leverans C. |
 | SEC-14 | Leverans E/G. |
 | SEC-15 | Leverans F (grund: inga data i webbläsarlagring efter utloggning är kontrollerat i E2E-körning). |

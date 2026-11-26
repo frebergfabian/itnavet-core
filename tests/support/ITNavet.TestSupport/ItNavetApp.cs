@@ -1,6 +1,7 @@
 using ITNavet.Infrastructure.Bootstrap;
 using ITNavet.Infrastructure.Identity;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,9 @@ public class ItNavetApp : IAsyncLifetime
     /// <summary>Gör det möjligt för en testklass att ändra konfiguration innan instansen startar.</summary>
     public Dictionary<string, string?> Settings { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Testtjänster som ska ersätta eller komplettera appens (t.ex. OIDC-backchannel).</summary>
+    public Action<IServiceCollection>? TestServices { get; set; }
+
     public async ValueTask InitializeAsync()
     {
         Database = await TestDatabase.CreateAsync();
@@ -38,9 +42,15 @@ public class ItNavetApp : IAsyncLifetime
             b.UseSetting("DataProtection:KeysPath", _keysPath);
             b.UseSetting("RateLimits:AuthRequestsPerMinute", "10000");
             b.UseSetting("Sessions:ActivityWriteIntervalSeconds", "1");
+            b.UseSetting("RateLimits:RequestsPerMinute", "100000");
             foreach (var (key, value) in Settings)
             {
                 b.UseSetting(key, value);
+            }
+
+            if (TestServices is not null)
+            {
+                b.ConfigureTestServices(TestServices);
             }
         });
 
@@ -98,6 +108,31 @@ public class ItNavetApp : IAsyncLifetime
 
     public string KeyFor(string userName) => _keys[userName];
 
+    /// <summary>Förnyad inloggning för skyddade åtgärder (lösenord + ny engångskod).</summary>
+    public async Task ReauthenticateAsync(ApiClient client, string userName, string password)
+    {
+        var response = await client.PostAsync("/api/v1/auth/reauthenticate", new { password, code = NextCode(userName) });
+        await ApiClient.EnsureAsync(response, System.Net.HttpStatusCode.NoContent);
+    }
+
+    /// <summary>Sysadmin som just bekräftat sig – får göra skyddade ändringar i tio minuter.</summary>
+    public async Task<ApiClient> LoginAdminReauthenticatedAsync()
+    {
+        var client = await LoginAdminAsync();
+        await ReauthenticateAsync(client, AdminUserName, AdminPassword);
+        return client;
+    }
+
+    /// <summary>Kör SQL med administratörskontot och returnerar ett nytt ID (för snabb testdata).</summary>
+    public async Task<Guid> InsertAsync(string sql, object args)
+    {
+        var id = Guid.NewGuid();
+        var parameters = new Dapper.DynamicParameters(args);
+        parameters.Add("id", id);
+        await Database.ExecuteAsync(sql, parameters);
+        return id;
+    }
+
     /// <summary>
     /// Ger en giltig kod som inte använts tidigare. Identity accepterar några tidssteg bakåt och
     /// framåt; testerna använder olika steg för att inte stoppas av skyddet mot återanvändning.
@@ -106,17 +141,28 @@ public class ItNavetApp : IAsyncLifetime
     {
         // Koder räknas om vid varje anrop; ett tidsstegsbyte mellan anropen får inte ge en redan använd kod.
         var used = _usedCodes.TryGetValue(userName, out var set) ? set : _usedCodes[userName] = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var offset in new[] { 0, -1, 1, -2, 2 })
+        for (var attempt = 0; attempt < 3; attempt++)
         {
-            var code = Totp.Code(_keys[userName], offset);
-            if (used.Add(code))
+            foreach (var offset in new[] { 0, -1, 1, -2, 2 })
             {
-                return code;
+                var code = Totp.Code(_keys[userName], offset);
+                if (used.Add(code))
+                {
+                    return code;
+                }
             }
+
+            // Alla koder i fönstret är använda: vänta in nästa tidssteg.
+            Thread.Sleep(TimeSpan.FromSeconds(31 - (DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 30)));
         }
 
-        throw new InvalidOperationException("Fler TOTP-inloggningar än tidsfönstret medger i samma test.");
+        throw new InvalidOperationException("Ingen oanvänd TOTP-kod.");
     }
+
+    private ApiClient? _admin;
+
+    /// <summary>En delad, förnyat inloggad Sysadmin-klient per installation (sparar engångskoder).</summary>
+    public async Task<ApiClient> AdminAsync() => _admin ??= await LoginAdminReauthenticatedAsync();
 
     public async ValueTask DisposeAsync()
     {

@@ -38,6 +38,10 @@ public interface ISessionStore
     Task<int> RevokeAllAsync(Guid userId, string reason, Guid? exceptSessionId, CancellationToken ct);
 
     Task<IReadOnlyList<SessionInfo>> ListActiveAsync(Guid userId, CancellationToken ct);
+
+    Task<DateTime?> GetReauthenticatedAtAsync(Guid sessionId, CancellationToken ct);
+
+    Task MarkReauthenticatedAsync(Guid sessionId, CancellationToken ct);
 }
 
 public sealed class SessionStore : ISessionStore
@@ -122,6 +126,19 @@ public sealed class SessionStore : ISessionStore
             WHERE user_id = @userId AND revoked_at IS NULL AND (@except IS NULL OR id <> @except)
             """,
             new { now = Now, reason, userId, except = exceptSessionId });
+    }
+
+    public async Task<DateTime?> GetReauthenticatedAtAsync(Guid sessionId, CancellationToken ct)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        return await c.ExecuteScalarAsync<DateTime?>(
+            "SELECT reauthenticated_at FROM core_user_session WHERE id = @sessionId AND revoked_at IS NULL", new { sessionId });
+    }
+
+    public async Task MarkReauthenticatedAsync(Guid sessionId, CancellationToken ct)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        await c.ExecuteAsync("UPDATE core_user_session SET reauthenticated_at = @now WHERE id = @sessionId", new { now = Now, sessionId });
     }
 
     public async Task<IReadOnlyList<SessionInfo>> ListActiveAsync(Guid userId, CancellationToken ct)

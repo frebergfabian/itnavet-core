@@ -36,7 +36,11 @@ internal static class MeEndpoints
 {
     public static void MapMeEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/me").WithTags("Min profil").RequireAuthorization();
+        // Endast inloggade konton; integrationsidentiteter har ingen profil.
+        var group = app.MapGroup("/api/v1/me").WithTags("Min profil").RequireAuthorization()
+            .AddEndpointFilter(async (ctx, next) => ctx.HttpContext.User.GetUserId() is null || ctx.HttpContext.User.GetSessionId() is null
+                ? Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Endast för inloggade konton")
+                : await next(ctx));
 
         group.MapGet("/", GetMeAsync);
         group.MapGet("/sessions", ListSessionsAsync);
@@ -59,7 +63,8 @@ internal static class MeEndpoints
 
         var ct = http.RequestAborted;
         // Listan styr bara vad gränssnittet visar. Varje skyddat anrop kontrolleras ändå i servern.
-        var permissions = await grants.GetGloballyAllowedPermissionsAsync(user.Id, ct);
+        var all = await grants.GetAllGrantsAsync(PrincipalRef.User(user.Id), ct);
+        var permissions = all.Where(kv => AccessRules.AllowedInAnyScope(kv.Value)).Select(kv => kv.Key).Order(StringComparer.Ordinal).ToList();
         var current = (await sessions.ListActiveAsync(user.Id, ct)).FirstOrDefault(s => s.Id == http.User.GetSessionId());
         return Results.Ok(new MeResponse(
             user.Id,

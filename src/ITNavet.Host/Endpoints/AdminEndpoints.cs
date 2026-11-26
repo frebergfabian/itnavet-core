@@ -21,8 +21,8 @@ internal static class AdminEndpoints
 {
     public static void MapAdminEndpoints(this IEndpointRouteBuilder app)
     {
-        // Hela administrationen kräver uttrycklig administrationsrättighet, utöver den specifika.
-        var group = app.MapGroup("/api/v1/admin").WithTags("Administration").RequirePermission(CorePermissions.AdminAccess);
+        // Hela administrationen: lokal session med MFA och uttrycklig administrationsrättighet.
+        var group = app.MapGroup("/api/v1/admin").WithTags("Administration").RequireAdmin();
 
         group.MapGet("/audit", ListAuditAsync).RequirePermission(CorePermissions.AuditRead);
         group.MapGet("/system/status", GetStatusAsync).RequirePermission(CorePermissions.SystemStatusRead);

@@ -1,31 +1,45 @@
-# Identiteter och inloggning
+# Organisationer och identiteter
 
-> Leverans A omfattar lokala administratörskonton. Organisationer, bolag, personer, IdP-inloggning och
-> integrationsidentiteter tillkommer i leverans B och beskrivs då här.
+## Begrepp
 
-## Konton
+| Begrepp | Beskrivning |
+|---|---|
+| Installation | En driftsatt IT-NAVET. Omfattar en kommun och dess bolag. |
+| Organisation | Kommunen eller ett kommunalt bolag. Varje bolag är en egen dataavgränsning. |
+| Organisationsenhet | Sektor, avdelning, skola m.m. inom en organisation. Kan flyttas inom organisationen, aldrig till en annan. |
+| Plats | Adress → byggnad → våning → rum. Gemensam (utan organisation) eller ägd av en organisation. |
+| Person | Verksamhetsreferens: namn, kontaktuppgifter, hemvist. Inga personnummer. Behöver inget konto. |
+| Konto | Autentiserbar identitet: lokalt (lösenord + Authenticator) eller federerat (IdP). Kan kopplas till en person. |
+| Integrationsidentitet | Maskinidentitet för integrationer, med ägare, ändamål, utgångstid och API-nycklar. |
 
-Ett konto är en autentiserbar identitet. Det har ett användarnamn (unikt, skiftlägesokänsligt), ett visningsnamn,
-ett lösenord och tvåfaktorsinloggning. Konton raderas inte; de inaktiveras så att audit behåller sina referenser.
+Organisatorisk hemvist ger ingen åtkomst. Åtkomst ges bara genom rättigheter (se [behörigheter](permissions.md)).
+Att byta organisation i gränssnittet är ett filter; servern kontrollerar varje objekt.
 
-## Inloggning för administratörer
+## Ändra hierarkin
 
-1. Användarnamn och lösenord.
-2. Engångskod från Authenticator-app – eller en av tio återställningskoder.
-3. Saknar kontot Authenticator registreras den direkt i steg 2. Ingen åtkomst ges innan dess.
+Flytt av enhet görs med förhandsvisning: `POST /api/v1/organisation-units/{id}/move` med `preview: true` visar vilka
+tilldelningar, rättigheter, gruppmappningar och delegeringar med "inklusive underenheter" som börjar eller slutar gälla.
+Spara med `preview: false` och `If-Match`. Inaktivering bevarar historik.
 
-Fem felaktiga försök (lösenord eller kod) spärrar kontot i 15 minuter. Felmeddelandet är detsamma oavsett om
-kontot finns, är spärrat eller om lösenordet är fel.
+## Inloggning
 
-## Sessioner
+- **Administratörer:** lokalt konto, lösenord + Authenticator, se tidigare avsnitt i [säkerhetsdokumentationen](../security/authentication-and-authorisation.md).
+- **Medarbetare:** kommunens IdP via OpenID Connect (`IdentityProviders:<nyckel>` i konfigurationen). Kontot länkas på
+  IdP:ns issuer och användarens stabila ID – aldrig på e-post. Grupper mappas till roller med avgränsning.
+- Federerade sessioner kan aldrig nå administrationen.
 
-- Avslutas efter 30 minuters inaktivitet och senast åtta timmar efter inloggning.
-- Under **Profil** ser du dina aktiva sessioner och kan avsluta dem, t.ex. en glömd inloggning på en annan dator.
-- Byte av lösenord avslutar alla sessioner, även den aktuella.
-- En administratör som förlorat sin Authenticator får MFA återställd av driften enligt
-  [privilegierade förfaranden](../operations/privileged-access-procedures.md).
+## Personimport från katalog
 
-## Lösenord
+`POST /api/v1/people/import` (permission `core.people.import`, normalt en integrationsidentitet):
 
-Minst 12 tecken och minst 4 olika tecken. En lång fras (t.ex. fyra slumpvalda ord) rekommenderas framför korta
-komplexa ord. Lösenordet kontrolleras inte mot listor över läckta lösenord, eftersom servern ska fungera utan internet.
+- matchar på (källa, externt ID);
+- katalogen äger **namn, e-post, hemvist och aktivstatus**; **telefon** ägs lokalt och skrivs aldrig över;
+- katalogägda fält kan inte ändras lokalt;
+- en lokal person med samma e-post länkas inte automatiskt utan rapporteras som konflikt;
+- senaste synk sparas per person (`lastSyncedAt`).
+
+## Integrationsidentiteter
+
+Skapas under `/api/v1/admin/service-identities` (Sysadmin). Rättigheter ges med `/api/v1/admin/grants`
+(`serviceIdentityId`). Nyckeln visas **en gång**. Rotation: skapa ny nyckel, byt i integrationen, återkalla den gamla.
+Anrop: `Authorization: ApiKey itn_...`.

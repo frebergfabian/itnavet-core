@@ -7,9 +7,9 @@ public enum GrantEffect
 }
 
 /// <summary>
-/// Avgränsningstyper. Global är ett uttryckligt scope – en rättighet utan avgränsning
-/// tolkas aldrig som global. Leverans A utvärderar endast Global; organisations- och
-/// resursavgränsningar tillkommer i leverans B med samma beslutsordning.
+/// Avgränsningstyper. Global är ett uttryckligt scope – en rättighet utan avgränsning tolkas
+/// aldrig som global. Organisation omfattar aldrig andra organisationer: ett bolag under
+/// kommunen nås inte via kommunens scope.
 /// </summary>
 public enum ScopeType
 {
@@ -20,24 +20,71 @@ public enum ScopeType
     Resource,
 }
 
-/// <summary>Var en matchande rättighet kommer ifrån, för förklaring av effektiv åtkomst.</summary>
 public enum GrantSourceKind
 {
     Role,
     DirectUser,
     GroupMapping,
+    ServiceIdentity,
 }
 
-/// <summary>En rättighet som matchar principal och permission, med sitt scope och sin källa.</summary>
+public enum PrincipalKind
+{
+    User,
+    Service,
+}
+
+public sealed record PrincipalRef(PrincipalKind Kind, Guid Id)
+{
+    public static PrincipalRef User(Guid id) => new(PrincipalKind.User, id);
+
+    public static PrincipalRef Service(Guid id) => new(PrincipalKind.Service, id);
+}
+
+/// <summary>En avgränsning. Id är GUID ("D"-format) för organisation, enhet och resurs; modul-ID annars.</summary>
+public sealed record Scope(ScopeType Type, string? Id = null, bool IncludeDescendants = false)
+{
+    public static readonly Scope Global = new(ScopeType.Global);
+
+    public static Scope Organisation(Guid id) => new(ScopeType.Organisation, Ids.Format(id));
+
+    public static Scope Unit(Guid id, bool includeDescendants) => new(ScopeType.OrganisationUnit, Ids.Format(id), includeDescendants);
+
+    public static Scope Module(string moduleId) => new(ScopeType.Module, moduleId);
+
+    public static Scope ForResource(Guid id) => new(ScopeType.Resource, Ids.Format(id));
+
+    public override string ToString() => Type == ScopeType.Global
+        ? "Global"
+        : $"{Type}:{Id}{(IncludeDescendants ? " (inkl. underenheter)" : "")}";
+}
+
+public static class Ids
+{
+    public static string Format(Guid id) => id.ToString("D");
+}
+
+/// <summary>
+/// En rättighet som matchar principal och permission. För en roll gäller rättigheten i snittet
+/// av rättighetens avgränsning (<see cref="Scope"/>) och tilldelningens (<see cref="AssignmentScope"/>).
+/// </summary>
 public sealed record MatchingGrant(
     GrantEffect Effect,
-    ScopeType ScopeType,
-    Guid? ScopeId,
+    Scope Scope,
     GrantSourceKind Source,
-    string SourceKey);
+    string SourceKey,
+    Scope? AssignmentScope = null);
 
-/// <summary>Resursen som operationen gäller. <c>null</c> betyder en operation utan resurs (t.ex. öppna /admin).</summary>
-public sealed record ResourceContext(Guid OrganisationId, string? ResourceType = null, Guid? ResourceId = null);
+/// <summary>
+/// Resursen som operationen gäller. UnitPath är enhetens kedja från rot till enheten själv,
+/// hämtad från servern – aldrig från klienten.
+/// </summary>
+public sealed record ResourceContext(
+    Guid OrganisationId,
+    Guid? OrganisationUnitId = null,
+    IReadOnlyList<Guid>? UnitPath = null,
+    string? ModuleId = null,
+    Guid? ResourceId = null);
 
 public sealed record AccessDecision(bool Allowed, string Reason, IReadOnlyList<MatchingGrant> Considered)
 {
@@ -46,12 +93,15 @@ public sealed record AccessDecision(bool Allowed, string Reason, IReadOnlyList<M
 }
 
 /// <summary>
-/// Ren beslutslogik enligt specifikationens beslutsordning: matchande Deny vinner över
-/// matchande Allow, och utan matchande Allow blir resultatet Deny. Samma funktion ska
-/// användas av API, listfiltrering, filer och jobb så att semantiken aldrig skiljer sig.
+/// Ren beslutslogik. Samma funktion används för detaljoperationer; listfiltrering i SQL byggs
+/// från samma scoperegler (se AccessSqlFilter) och jämförs mot denna i tester.
 /// </summary>
 public static class AccessRules
 {
+    /// <summary>
+    /// Matchande Deny vinner över matchande Allow. Utan matchande Allow nekas åtkomst.
+    /// <paramref name="resource"/> = null betyder en operation utan resurs; då gäller bara Global.
+    /// </summary>
     public static AccessDecision Decide(IEnumerable<MatchingGrant> grants, ResourceContext? resource)
     {
         var applicable = grants.Where(g => Applies(g, resource)).ToList();
@@ -68,45 +118,105 @@ public static class AccessRules
             : new AccessDecision(true, $"Tillåtet via {Describe(allow)}", applicable);
     }
 
-    private static bool Applies(MatchingGrant grant, ResourceContext? resource) => grant.ScopeType switch
+    /// <summary>
+    /// Har principalen rättigheten i minst en avgränsning? Används för att öppna en vy eller lista;
+    /// varje resurs i vyn kontrolleras sedan för sig. Ett globalt avslag stänger allt.
+    /// </summary>
+    public static bool AllowedInAnyScope(IEnumerable<MatchingGrant> grants)
     {
-        ScopeType.Global => true,
-        // Ett avgränsat scope kan aldrig ge åtkomst till en operation utan resurs, och
-        // matchar bara exakt samma organisation/resurs. Hierarkiskt arv (underenheter)
-        // införs i leverans B tillsammans med organisationsmodellen och dess tester.
-        ScopeType.Organisation => resource is not null && grant.ScopeId == resource.OrganisationId,
-        ScopeType.Resource => resource?.ResourceId is not null && grant.ScopeId == resource.ResourceId,
-        _ => false,
-    };
+        var list = grants.ToList();
+        if (list.Any(g => g.Effect == GrantEffect.Deny && IsGlobal(g)))
+        {
+            return false;
+        }
 
-    private static string Describe(MatchingGrant g) => g.Source switch
+        return list.Any(g => g.Effect == GrantEffect.Allow);
+    }
+
+    public static bool Applies(MatchingGrant grant, ResourceContext? resource) =>
+        ScopeApplies(grant.Scope, resource) && (grant.AssignmentScope is null || ScopeApplies(grant.AssignmentScope, resource));
+
+    public static bool IsGlobal(MatchingGrant g) =>
+        g.Scope.Type == ScopeType.Global && (g.AssignmentScope is null || g.AssignmentScope.Type == ScopeType.Global);
+
+    public static bool ScopeApplies(Scope scope, ResourceContext? resource)
     {
-        GrantSourceKind.Role => $"roll {g.SourceKey}",
-        GrantSourceKind.DirectUser => "direkt användartilldelning",
-        GrantSourceKind.GroupMapping => $"gruppmappning {g.SourceKey}",
-        _ => g.SourceKey,
-    };
+        if (scope.Type == ScopeType.Global)
+        {
+            return true;
+        }
+
+        if (resource is null)
+        {
+            return false;
+        }
+
+        return scope.Type switch
+        {
+            ScopeType.Organisation => Matches(scope.Id, resource.OrganisationId),
+            ScopeType.OrganisationUnit => resource.OrganisationUnitId is { } unit &&
+                (Matches(scope.Id, unit) ||
+                 (scope.IncludeDescendants && resource.UnitPath is not null && resource.UnitPath.Any(u => Matches(scope.Id, u)))),
+            ScopeType.Module => resource.ModuleId is not null && string.Equals(scope.Id, resource.ModuleId, StringComparison.Ordinal),
+            ScopeType.Resource => resource.ResourceId is { } id && Matches(scope.Id, id),
+            _ => false,
+        };
+    }
+
+    private static bool Matches(string? scopeId, Guid id) =>
+        Guid.TryParse(scopeId, out var parsed) && parsed == id;
+
+    private static string Describe(MatchingGrant g)
+    {
+        var source = g.Source switch
+        {
+            GrantSourceKind.Role => $"roll {g.SourceKey}",
+            GrantSourceKind.DirectUser => "direkt tilldelning",
+            GrantSourceKind.GroupMapping => $"gruppmappning {g.SourceKey}",
+            GrantSourceKind.ServiceIdentity => "integrationsidentitetens rättighet",
+            _ => g.SourceKey,
+        };
+        return g.AssignmentScope is null ? $"{source} ({g.Scope})" : $"{source} ({g.Scope} ∩ {g.AssignmentScope})";
+    }
 }
 
-/// <summary>Hämtar de rättigheter som matchar en användare och en permission.</summary>
+/// <summary>Hämtar de rättigheter som matchar en principal och en permission.</summary>
 public interface IGrantSource
 {
-    Task<IReadOnlyList<MatchingGrant>> GetMatchingGrantsAsync(Guid userId, string permission, CancellationToken ct);
+    Task<IReadOnlyList<MatchingGrant>> GetMatchingGrantsAsync(PrincipalRef principal, string permission, CancellationToken ct);
 
-    Task<IReadOnlyList<string>> GetGloballyAllowedPermissionsAsync(Guid userId, CancellationToken ct);
+    Task<IReadOnlyDictionary<string, IReadOnlyList<MatchingGrant>>> GetAllGrantsAsync(PrincipalRef principal, CancellationToken ct);
+
+    /// <summary>Kedjan från rotenhet till enheten själv, eller tom lista om enheten saknas.</summary>
+    Task<IReadOnlyList<Guid>> GetUnitPathAsync(Guid unitId, CancellationToken ct);
 }
 
 /// <summary>Central tjänst som besvarar om en principal får utföra en permission på en resurs.</summary>
 public interface IAccessEvaluator
 {
-    Task<AccessDecision> EvaluateAsync(Guid userId, string permission, ResourceContext? resource, CancellationToken ct);
+    Task<AccessDecision> EvaluateAsync(PrincipalRef principal, string permission, ResourceContext? resource, CancellationToken ct);
+
+    Task<bool> AllowedInAnyScopeAsync(PrincipalRef principal, string permission, CancellationToken ct);
+
+    Task<IReadOnlyList<MatchingGrant>> GetGrantsAsync(PrincipalRef principal, string permission, CancellationToken ct);
 }
 
 public sealed class AccessEvaluator(IGrantSource grants) : IAccessEvaluator
 {
-    public async Task<AccessDecision> EvaluateAsync(Guid userId, string permission, ResourceContext? resource, CancellationToken ct)
+    public async Task<AccessDecision> EvaluateAsync(PrincipalRef principal, string permission, ResourceContext? resource, CancellationToken ct)
     {
-        var matching = await grants.GetMatchingGrantsAsync(userId, permission, ct);
+        var matching = await grants.GetMatchingGrantsAsync(principal, permission, ct);
+        if (resource is { OrganisationUnitId: { } unit, UnitPath: null })
+        {
+            resource = resource with { UnitPath = await grants.GetUnitPathAsync(unit, ct) };
+        }
+
         return AccessRules.Decide(matching, resource);
     }
+
+    public async Task<bool> AllowedInAnyScopeAsync(PrincipalRef principal, string permission, CancellationToken ct) =>
+        AccessRules.AllowedInAnyScope(await grants.GetMatchingGrantsAsync(principal, permission, ct));
+
+    public Task<IReadOnlyList<MatchingGrant>> GetGrantsAsync(PrincipalRef principal, string permission, CancellationToken ct) =>
+        grants.GetMatchingGrantsAsync(principal, permission, ct);
 }

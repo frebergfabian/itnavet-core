@@ -29,6 +29,8 @@ public static class InfrastructureServices
             .Validate(o => o.AbsoluteTimeoutHours is >= 1 and <= 24, "Sessions:AbsoluteTimeoutHours måste vara 1–24.")
             .ValidateOnStart();
 
+        services.AddOptions<IdentityProviderPolicyOptions>().Bind(configuration.GetSection(IdentityProviderPolicyOptions.Section));
+
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IDbConnectionFactory, MySqlConnectionFactory>();
         services.AddSingleton<MigrationRunner>();
@@ -39,6 +41,11 @@ public static class InfrastructureServices
         services.AddSingleton<IGrantSource, MySqlGrantSource>();
         services.AddSingleton<IAccessEvaluator, AccessEvaluator>();
         services.AddScoped<BootstrapService>();
+        services.AddSingleton<Registers.OrganisationStore>();
+        services.AddSingleton<Registers.PersonStore>();
+        services.AddSingleton<Access.ServiceIdentityStore>();
+        services.AddScoped<Access.AccessAdministration>();
+        services.AddScoped<ExternalLoginService>();
         services.AddScoped<IUserStore<UserAccount>, UserStore>();
         return services;
     }
